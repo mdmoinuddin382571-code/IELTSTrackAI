@@ -1,3 +1,4 @@
+import Management from "./Management";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { api, day, useStudent } from "./store";
 import { skills, slugs, icons, lessons, Logo } from "./Public";
+import Settings from "./Settings";
 import { grammar, words } from "./data";
 function Admin({ superuser }: { superuser: boolean }) {
   const { role } = useStudent(),
@@ -64,11 +66,12 @@ function Admin({ superuser }: { superuser: boolean }) {
         </form>
       )}
       <p>{msg}</p>
+      {data && <Management data={data} superuser={superuser} />}
     </>
   );
 }
 export default function Student({ path }: { path: string }) {
-  const { s, save, bn, name, logout, lesson, demo } = useStudent();
+  const { s, save, bn, name, profile, announcement, lesson, demo } = useStudent();
   const [page, id] = path.split("/"),
     [date, A] = useState(day()),
     [value, V] = useState(""),
@@ -81,36 +84,32 @@ export default function Student({ path }: { path: string }) {
   const remaining = Math.ceil((Date.parse(s.exam) - Date.parse(day())) / 86400000);
   if (page === "admin" || page === "super-admin")
     return <Admin superuser={page === "super-admin"} />;
-  if (["settings", "profile"].includes(page))
+  if (["settings", "profile"].includes(page)) return <Settings />;
+  if (page === "dashboard" && !s.ready)
     return (
       <>
-        <h2>Profile & settings</h2>
-        <div className="panel">
-          <label>
-            Display name
-            <input value={s.name ?? name} onChange={(e) => save({ name: e.target.value })} />
-          </label>
+        <section className="welcome">
+          <h2>Welcome, {s.name || name}!</h2>
           <p>
-            {s.type} · Target {s.target} · {s.minutes} minutes daily · {s.exam} · Level {level}
+            Set a target band and plan your first assessment. Your progress will appear here after
+            you practise.
           </p>
-          <div className="flex flex-wrap gap-5">
-            <Link to="/onboarding">Edit study preferences</Link>
-            {!demo && <Link to="/forgot-password">Reset password</Link>}
-            <a
-              download="study-data.json"
-              href={"data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(s))}
-            >
-              Export study data
-            </a>
-            <button onClick={logout}>Log out</button>
-          </div>
-        </div>
+          <Link className="btn" to="/onboarding">
+            Set up my study plan →
+          </Link>
+        </section>
+        {!demo && (
+          <Link className="panel mt-5" to="/settings">
+            Protect your account · Check recovery methods →
+          </Link>
+        )}
       </>
     );
   if (page === "notifications")
     return (
       <>
         <h2>Notifications</h2>
+        {announcement && <p className="panel">{announcement}</p>}
         <Link className="panel" to="/study-plan">
           {remaining >= 0
             ? `${remaining} days until your exam. Review today’s tasks →`
@@ -254,7 +253,14 @@ export default function Student({ path }: { path: string }) {
         ))}
       </>
     );
-  const report = results.find((r) => r.date === Number(id));
+  const report = page === "results" && results.find((r) => r.date === Number(id));
+  if (page === "results" && id && !report)
+    return (
+      <article>
+        <h2>Report not found</h2>
+        <Link to="/results">Test history</Link>
+      </article>
+    );
   if (report)
     return (
       <article>
@@ -494,6 +500,11 @@ export default function Student({ path }: { path: string }) {
           />
         </svg>
       </section>
+      {!demo && !profile?.email && !profile?.phone && (
+        <Link className="panel col-span-full" to="/settings">
+          Add a verified recovery method so you can reset your password →
+        </Link>
+      )}
       <Link to="/progress" className="panel band">
         <div className="ring">
           <svg viewBox="0 0 100 100" aria-hidden="true">

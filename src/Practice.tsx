@@ -10,7 +10,7 @@ function speak(text: string) {
   speechSynthesis.speak(u);
 }
 export default function Practice({ path }: { path: string }) {
-  const { s, save, demo, bn } = useStudent(),
+  const { s, save, demo, bn, mockTitles } = useStudent(),
     nav = useNavigate();
   const [page, skill, id] = path.split("/"),
     i = slugs.indexOf(skill),
@@ -29,6 +29,7 @@ export default function Practice({ path }: { path: string }) {
     [consent, C] = useState(false),
     [part, P] = useState(1),
     [topic, U] = useState("home");
+  const asking = useRef(false);
   const started = useRef(false),
     recognition = useRef<any>(null),
     queue = useRef(Promise.resolve()),
@@ -158,7 +159,7 @@ export default function Practice({ path }: { path: string }) {
         {demo ? (
           <Link to="/login">Sign in for server-timed tests →</Link>
         ) : (
-          ["Library changes", "Rooftop gardens", "Travel habits"].map((x, j) => (
+          (mockTitles as string[]).map((x, j) => (
             <Link key={x} className="panel row" to={`/mock-tests/${j}/session/current`}>
               <h3>{x}</h3>Start test →
             </Link>
@@ -171,6 +172,8 @@ export default function Practice({ path }: { path: string }) {
     chat = voice || page === "ai-tutor";
   const messages: string[] = s[path] || [];
   async function ask(type: string, text: string, done: (a: string) => void) {
+    if (asking.current) return;
+    asking.current = true;
     E("");
     B(true);
     try {
@@ -179,6 +182,7 @@ export default function Practice({ path }: { path: string }) {
     } catch (e: any) {
       E(e.message);
     } finally {
+      asking.current = false;
       B(false);
     }
   }

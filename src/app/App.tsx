@@ -7,8 +7,8 @@ import {
   useNavigate,
 } from "react-router";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
-import { Public, info, Logo, Photos, skills, slugs, icons } from "../Public";
-import { api, ctx, db, goDemo, day } from "../store";
+import { Public, info, Logo, lessons, skills, slugs, icons } from "../Public";
+import { api, ctx, account, session, remember, day } from "../store";
 const Student = lazy(() => import("../Student"));
 const Practice = lazy(() => import("../Practice"));
 import {
@@ -29,179 +29,9 @@ import {
   History,
   BookOpen,
   Bell,
-  Eye,
 } from "lucide-react";
-const authPages = [
-  "login",
-  "signup",
-  "forgot-password",
-  "reset-password",
-  "verify-email",
-  "auth/callback",
-];
-function destination() {
-  const next =
-    new URLSearchParams(location.search).get("next") || sessionStorage.getItem("destination") || "";
-  return /^\/[a-z0-9/-]+$/.test(next) && !next.startsWith("//") ? next : "/dashboard";
-}
-function Auth({ page }: { page: string }) {
-  const [msg, M] = useState(""),
-    [busy, B] = useState(false),
-    [show, S] = useState(false);
-  const sign = page === "signup",
-    reset = page === "reset-password",
-    forgot = page === "forgot-password";
-  const title = [
-    "Welcome back",
-    "Create your account",
-    "Forgot password?",
-    "Set a new password",
-    "Check your email",
-    "Confirming your email…",
-  ][authPages.indexOf(page)];
-  useEffect(() => {
-    if (page === "auth/callback")
-      db.auth
-        .getSession()
-        .then(({ data }) => location.replace(data.session ? "/dashboard" : "/login"));
-  }, [page]);
-  return (
-    <main className="wrap hero">
-      <div>
-        <Logo />
-        <br />
-        <h2>{title}</h2>
-        {page === "verify-email" ? (
-          <p>Follow the link in your verification email to continue.</p>
-        ) : (
-          page !== "auth/callback" && (
-            <form
-              className="max-w-md"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                B(true);
-                M("");
-                const fields = new FormData(e.currentTarget),
-                  get = (k: string) => String(fields.get(k) || "").trim(),
-                  email = get("email"),
-                  password = String(fields.get("password") || "");
-                try {
-                  if ((sign || reset) && password !== fields.get("repeat"))
-                    throw Error("Passwords must match.");
-                  const res = forgot
-                    ? await db.auth.resetPasswordForEmail(email, {
-                        redirectTo: location.origin + "/reset-password",
-                      })
-                    : reset
-                      ? await db.auth.updateUser({ password })
-                      : sign
-                        ? await db.auth.signUp({
-                            email,
-                            password,
-                            options: {
-                              data: { name: get("name") },
-                              emailRedirectTo: location.origin + "/auth/callback",
-                            },
-                          })
-                        : await db.auth.signInWithPassword({ email, password });
-                  if (res.error) throw res.error;
-                  if (forgot) M("Check your inbox for a password reset link.");
-                  else {
-                    sessionStorage.removeItem("demo");
-                    location.assign(
-                      sign && !(await db.auth.getSession()).data.session
-                        ? "/verify-email"
-                        : destination(),
-                    );
-                  }
-                } catch (e: any) {
-                  M(e.message);
-                } finally {
-                  B(false);
-                }
-              }}
-            >
-              {sign && (
-                <label>
-                  Full name
-                  <input name="name" required pattern=".*\S.*" />
-                </label>
-              )}
-              {!reset && (
-                <label>
-                  Email address
-                  <input type="email" required name="email" />
-                </label>
-              )}
-              {!forgot && (
-                <>
-                  <div className="row">
-                    Password
-                    <button
-                      type="button"
-                      aria-label="Show or hide password"
-                      onClick={() => S(!show)}
-                    >
-                      <Eye size={19} />
-                    </button>
-                  </div>
-                  <input
-                    aria-label="Password"
-                    name="password"
-                    type={show ? "text" : "password"}
-                    minLength={8}
-                    required
-                    placeholder="At least 8 characters"
-                  />
-                  {(sign || reset) && (
-                    <label>
-                      Confirm password
-                      <input required name="repeat" type={show ? "text" : "password"} />
-                    </label>
-                  )}
-                </>
-              )}
-              {sign && (
-                <label>
-                  <input required type="checkbox" />I agree to the{" "}
-                  <Link target="_blank" to="/terms">
-                    Terms
-                  </Link>{" "}
-                  and{" "}
-                  <Link target="_blank" to="/privacy">
-                    Privacy Policy
-                  </Link>
-                </label>
-              )}
-              {page === "login" && <Link to="/forgot-password">Forgot password?</Link>}
-              <p role="status">{msg}</p>
-              <button disabled={busy} className="btn w-full">
-                {busy
-                  ? "Please wait…"
-                  : forgot
-                    ? "Send reset link"
-                    : reset
-                      ? "Save password"
-                      : sign
-                        ? "Create account"
-                        : "Log in"}
-              </button>
-            </form>
-          )
-        )}
-        <p>
-          <Link to={sign || page !== "login" ? "/login" : "/signup"}>
-            {page === "login" ? "Create a free account" : "Back to login"}
-          </Link>
-        </p>
-        <button className="btn light" onClick={goDemo}>
-          Explore browser-only demo →
-        </button>
-      </div>
-      <Photos />
-    </main>
-  );
-}
+import Auth from "../Auth";
+import { canonical, protectedPath, destination, authPages } from "../routes";
 const bands = Array.from({ length: 13 }, (_, i) => (3 + i / 2).toFixed(1));
 function Setup({ s, save }: { s: any; save: any }) {
   const nav = useNavigate(),
@@ -249,7 +79,7 @@ function Setup({ s, save }: { s: any; save: any }) {
             e.preventDefault();
             if (step === 10) {
               save({ ready: true, step: 0 });
-              const next = destination();
+              const next = destination(sessionStorage.getItem("destination"), lessons.length);
               sessionStorage.removeItem("destination");
               nav(next === "/onboarding" ? "/dashboard" : next);
             } else
@@ -373,29 +203,32 @@ function Workspace({ path }: { path: string }) {
     ref = useRef<any>({}),
     queue = useRef(Promise.resolve<any>(null));
   const page = path.split("/")[0];
+  const handle = useRef(session());
   useEffect(() => {
     let live = true;
-    db.auth
-      .getSession()
-      .then(async ({ data: { session } }) => {
-        if (!session && !sessionStorage.demo) {
-          sessionStorage.setItem("destination", "/" + path);
-          location.replace("/login?next=" + encodeURIComponent("/" + path));
-          return;
-        }
-        const payload = session
-          ? await api("load")
-          : { state: JSON.parse(localStorage.ielts || "{}"), demo: true };
-        if (live) {
-          if (payload.state.ready && path !== "onboarding")
-            sessionStorage.removeItem("destination");
-          ref.current = payload.state;
-          D({ ...payload, name: session?.user.user_metadata.name || "Learner" });
-        }
-      })
-      .catch((e) => E(e.message));
+    function check() {
+      if (session() !== handle.current) location.reload();
+    }
+    window.addEventListener("storage", check);
+    async function load() {
+      const demo = !handle.current && sessionStorage.demo;
+      if (!handle.current && !demo) {
+        location.replace("/login?next=" + encodeURIComponent(location.pathname));
+        return;
+      }
+      const payload = demo
+        ? { state: JSON.parse(localStorage.ielts || "{}"), demo: true }
+        : await api("load");
+      if (!live) return;
+      ref.current = payload.state;
+      D({ ...payload, name: payload.profile?.full_name || "Learner" });
+    }
+    void Promise.resolve()
+      .then(() => (live ? load() : undefined))
+      .catch((e) => live && E(e.message));
     return () => {
       live = false;
+      window.removeEventListener("storage", check);
     };
   }, []);
   function save(p: any) {
@@ -410,7 +243,7 @@ function Workspace({ path }: { path: string }) {
     if (data.demo) localStorage.ielts = JSON.stringify(state);
     else
       queue.current = queue.current
-        .then(() => api("save", state))
+        .then(() => api("save", state, undefined, handle.current))
         .then(() => E(""))
         .catch((e) => E("Not saved: " + e.message));
   }
@@ -425,7 +258,18 @@ function Workspace({ path }: { path: string }) {
     );
   const s = data.state,
     bn = s.language === "বাংলা";
-  if (!s.ready && page !== "onboarding") return <Navigate replace to="/onboarding" />;
+  if (
+    (page === "admin" && !["admin", "super_admin"].includes(data.role)) ||
+    (page === "super-admin" && data.role !== "super_admin")
+  )
+    return <Navigate replace to="/dashboard" />;
+  if (
+    !s.ready &&
+    !["dashboard", "onboarding", "settings", "profile", "admin", "super-admin"].includes(page)
+  ) {
+    sessionStorage.setItem("destination", "/" + path);
+    return <Navigate replace to="/onboarding" />;
+  }
   const links = menu.map(([u, t, b, I]) => (
     <Link
       key={u}
@@ -439,13 +283,28 @@ function Workspace({ path }: { path: string }) {
     </Link>
   ));
   const logout = async () => {
-    await db.auth.signOut();
-    sessionStorage.removeItem("demo");
-    location.assign("/");
+    try {
+      await queue.current;
+      if (handle.current) await account("logout");
+      remember();
+      location.replace("/login");
+    } catch (e: any) {
+      E(e.message);
+    }
   };
   const exam = path.includes("/session/");
   return (
-    <ctx.Provider value={{ s, save, bn, ...data, logout }}>
+    <ctx.Provider
+      value={{
+        s,
+        save,
+        bn,
+        ...data,
+        logout,
+        updateProfile: (profile: any) =>
+          D((d: any) => ({ ...d, profile, name: profile.full_name })),
+      }}
+    >
       {data.demo && (
         <div className="bg-amber-100 text-center p-2 text-sm print:hidden">
           Browser-only demo · No account or live AI · <button onClick={logout}>Exit demo</button>
@@ -512,7 +371,7 @@ function Workspace({ path }: { path: string }) {
   );
 }
 function Root() {
-  const path = useLocation().pathname.slice(1);
+  const path = canonical(useLocation().pathname.slice(1).replace(/\/+$/, ""));
   useEffect(() => {
     window.scrollTo(0, 0);
     document.title =
@@ -526,7 +385,23 @@ function Root() {
   )
     return <Public page={path} />;
   if (authPages.includes(path)) return <Auth key={path} page={path} />;
-  return <Workspace path={path} />;
+  if (!protectedPath(path, lessons.length))
+    return (
+      <article>
+        <Logo />
+        <h2>404 · Page not found</h2>
+        <p>This address doesn’t match a study page.</p>
+        <Link className="btn" to="/dashboard">
+          Open dashboard
+        </Link>{" "}
+        <Link to="/">Return home</Link>
+      </article>
+    );
+  return (
+    <Suspense fallback={<Loading />}>
+      <Workspace path={path} />
+    </Suspense>
+  );
 }
 const router = createBrowserRouter([
   {
@@ -541,9 +416,5 @@ const router = createBrowserRouter([
   },
 ]);
 export default function App() {
-  return (
-    <Suspense fallback={<Loading />}>
-      <RouterProvider router={router} />
-    </Suspense>
-  );
+  return <RouterProvider router={router} />;
 }

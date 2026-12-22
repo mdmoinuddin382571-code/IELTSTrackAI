@@ -116,7 +116,7 @@ export function Header() {
           <Link className="hidden lg:block" to="/login">
             Log in
           </Link>
-          <Link className="btn" to="/signup">
+          <Link className="btn" to="/register">
             Get Started Free
           </Link>
           <button
@@ -265,7 +265,7 @@ export function Public({ page }: { page: string }) {
                 examiner, and follow a personalized study plan designed around your target band.
               </p>
               <div className="flex gap-4 flex-wrap">
-                <Link className="btn" to="/signup">
+                <Link className="btn" to="/register">
                   Start Practicing Free <ArrowRight size={19} />
                 </Link>
                 <Link className="btn light" to="/features">
@@ -326,7 +326,7 @@ export function Public({ page }: { page: string }) {
                     "Follow your daily plan",
                     "Practice and track progress",
                   ].map((x, i) => (
-                    <Link key={x} to={["/signup", "/onboarding", "/study-plan", "/progress"][i]}>
+                    <Link key={x} to={["/register", "/onboarding", "/study-plan", "/progress"][i]}>
                       <h3>0{i + 1}.</h3>
                       {x} →
                     </Link>
@@ -421,7 +421,7 @@ export function Public({ page }: { page: string }) {
         )}
         <div className="center">
           <h2>Revise Better. Score Higher.</h2>
-          <Link className="btn" to="/signup">
+          <Link className="btn" to="/register">
             Get Started Free <ArrowRight />
           </Link>
         </div>

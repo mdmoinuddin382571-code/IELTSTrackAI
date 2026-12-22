@@ -1,7 +1,7 @@
 import { Hono } from "npm:hono";
 import { cors } from "npm:hono/cors";
 import { logger } from "npm:hono/logger";
-import * as kv from "./kv_store.tsx";
+import * as kv from "./storage.ts";
 const app = new Hono();
 
 // Enable logger
@@ -24,7 +24,12 @@ app.get("/make-server-15330f1a/health", (c) => {
   return c.json({ status: "ok" });
 });
 
-import { createClient } from "jsr:@supabase/supabase-js@2.49.8";
+import { account, authenticate, db, limit, Problem, profile } from "./accounts.ts";
+app.onError((e, c) => {
+  if (e instanceof Problem) return c.json({ error: e.message }, e.status as 400);
+  console.error("Service failure", e.name);
+  return c.json({ error: "Service unavailable. Please retry." }, 503);
+});
 const tests = [
   [
     "Library changes",
@@ -48,25 +53,128 @@ const tests = [
     ["Which building is near the new lane?", "station"],
   ],
 ];
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+app.post("/make-server-15330f1a/account", async (c) => {
+  const { op, value, handle } = await c.req.json<{
+    op: string;
+    value: Record<string, unknown>;
+    handle?: string;
+  }>();
+  const ip = c.req.header("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+  c.header("Cache-Control", "no-store");
+  return c.json(await account(op, value || {}, handle || "", ip));
+});
 app.post("/make-server-15330f1a/work", async (c) => {
-  const token = c.req.header("Authorization")?.replace(/^Bearer /, "");
-  if (!token) return c.json({ error: "Sign in first" }, 401);
-  const {
-    data: { user },
-  } = await db.auth.getUser(token);
-  if (!user) return c.json({ error: "Session expired. Please sign in again." }, 401);
-  const { op, value, id } = await c.req.json();
+  const { op, value, id, handle } = await c.req.json<{
+    op: string;
+    value: unknown;
+    id: string | number;
+    handle?: string;
+  }>();
+  const { user } = await authenticate(handle || "");
   const key = "student:" + user.id,
     role = user.app_metadata.role || "student",
     superuser = role === "super_admin",
     admin = superuser || role === "admin";
   const session = "mock:" + user.id;
   const now = Date.now();
-  let m = await kv.get(session);
+  if (admin && op === "users") {
+    const page = typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : 1;
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 50 });
+    if (error) throw error;
+    const rows = await db
+      .from("ielts_profiles")
+      .select("id,username,full_name,deletion_requested_at")
+      .in(
+        "id",
+        data.users.map((u) => u.id),
+      );
+    if (rows.error) throw rows.error;
+    return c.json({
+      users: data.users.map((u) => ({
+        ...rows.data.find((r) => r.id === u.id),
+        id: u.id,
+        role: u.app_metadata.role || "student",
+        created: u.created_at,
+        suspended: Date.parse(String(Reflect.get(u, "banned_until"))) > now,
+        self: u.id === user.id,
+      })),
+    });
+  }
+  if (
+    admin &&
+    typeof id === "string" &&
+    id !== user.id &&
+    (op === "suspend" || op === "reactivate" || op === "role")
+  ) {
+    const target = (await db.auth.admin.getUserById(id)).data.user;
+    const previous = target?.app_metadata.role || "student";
+    if (
+      !target ||
+      previous === "super_admin" ||
+      (!superuser && (previous !== "student" || op === "role"))
+    )
+      throw new Problem("Not permitted.", 403);
+    if (op === "role" && value !== "student" && value !== "admin")
+      throw new Problem("Invalid role.");
+    const { error } = await db.auth.admin.updateUserById(
+      id,
+      op === "role"
+        ? { app_metadata: { role: value } }
+        : { ban_duration: op === "suspend" ? "876000h" : "none" },
+    );
+    if (error) throw error;
+    await kv.set("audit:" + crypto.randomUUID(), {
+      op,
+      now,
+      user: user.id,
+      target: id,
+      previous,
+      role: op === "role" ? value : null,
+    });
+    return c.json({ ok: true });
+  }
+  if (
+    admin &&
+    op === "mock" &&
+    typeof id === "number" &&
+    [0, 1, 2].includes(id) &&
+    Array.isArray(value) &&
+    value.length === 8 &&
+    value.every((x) => typeof x === "string" && x.trim() && x.length < 3000)
+  ) {
+    await kv.set("mockContent:" + id, [
+      value[0],
+      value[1],
+      value.slice(2, 4),
+      value.slice(4, 6),
+      value.slice(6),
+    ]);
+    await kv.set("audit:" + crypto.randomUUID(), { op, id, now, user: user.id });
+    return c.json({ ok: true });
+  }
+  const content = () =>
+    Promise.all(tests.map(async (fallback, i) => (await kv.get("mockContent:" + i)) || fallback));
   if (op === "load")
-    return c.json({ state: (await kv.get(key)) || {}, role, lesson: await kv.get("lesson") });
-  if (op === "save" && JSON.stringify(value).length < 500000) {
+    return c.json({
+      profile: await profile(user),
+      announcement: await kv.get("announcement"),
+      mockTitles: (await content()).map((t) => t[0]),
+      state: (await kv.get(key)) || {},
+      role,
+      lesson: await kv.get("lesson"),
+    });
+  if (
+    op === "save" &&
+    (!value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      JSON.stringify(value).length >= 500000)
+  )
+    return c.json(
+      { error: "Study data too large. Export your history before clearing old conversations." },
+      413,
+    );
+  if (op === "save") {
     await kv.set(key, value);
     return c.json({ ok: true });
   }
@@ -74,6 +182,11 @@ app.post("/make-server-15330f1a/work", async (c) => {
     const students = await kv.getByPrefix("student:");
     return c.json({
       students: students.length,
+      announcement: await kv.get("announcement"),
+      tests: await content(),
+      audit: superuser
+        ? (await kv.getByPrefix("audit:")).sort((a, b) => b.now - a.now).slice(0, 50)
+        : [],
       attempts: students.reduce((n, d) => n + (Array.isArray(d.results) ? d.results.length : 0), 0),
       model: await kv.get("model"),
       lesson: await kv.get("lesson"),
@@ -82,19 +195,25 @@ app.post("/make-server-15330f1a/work", async (c) => {
   if (
     typeof value === "string" &&
     value.length < 5000 &&
-    ((admin && op === "lesson") ||
+    ((admin && ["lesson", "announcement"].includes(op)) ||
       (superuser && op === "model" && /^[\w.-]+\/[\w.-]+$/.test(value)))
   ) {
     await kv.set(op, value);
     await kv.set("audit:" + crypto.randomUUID(), { op, now, user: user.id });
     return c.json({ ok: true });
   }
-  if (op === "start" && !m && [0, 1, 2].includes(id)) {
-    m = { id, end: now + 300000, answers: ["", "", ""] };
+  let m = await kv.get(session);
+  if (op === "start" && !m && typeof id === "number" && [0, 1, 2].includes(id)) {
+    m = {
+      id,
+      content: (await kv.get("mockContent:" + id)) || tests[id],
+      end: now + 300000,
+      answers: ["", "", ""],
+    };
     await kv.set(session, m);
   }
   if (m && ["start", "answer", "finish"].includes(op)) {
-    const [title, text, ...pairs] = tests[m.id];
+    const [title, text, ...pairs]: [string, string, ...string[][]] = m.content || tests[m.id];
     const questions = pairs.map((p) => p[0]);
     const keys = pairs.map((p) => p[1]);
     if (
@@ -109,7 +228,9 @@ app.post("/make-server-15330f1a/work", async (c) => {
     }
     if (now >= m.end || op === "finish") {
       const result = {
-        ...m,
+        id: m.id,
+        end: m.end,
+        answers: m.answers,
         title,
         text,
         questions,
@@ -123,10 +244,11 @@ app.post("/make-server-15330f1a/work", async (c) => {
       await kv.del(session);
       return c.json({ result });
     }
-    return c.json({ ...m, now, title, text, questions });
+    return c.json({ id: m.id, end: m.end, answers: m.answers, now, title, text, questions });
   }
   if (
     op === "ai" &&
+    typeof id === "string" &&
     ["examiner", "tutor", "writing", "speaking", "plan"].includes(id) &&
     typeof value === "string" &&
     value.length <= 16000
@@ -134,10 +256,7 @@ app.post("/make-server-15330f1a/work", async (c) => {
     if (m && now < m.end) return c.json({ error: "Finish your mock before using AI." }, 403);
     const api = Deno.env.get("OPENROUTER_API_KEY");
     if (!api) return c.json({ error: "OpenRouter configuration required." }, 503);
-    const quota = "usage:" + user.id + ":" + Math.floor(now / 3600000),
-      count = Number((await kv.get(quota)) || 0);
-    if (count >= 40) return c.json({ error: "Hourly limit reached." }, 429);
-    await kv.set(quota, count + 1);
+    await limit("ai:" + user.id, 40, 3600);
     const prompts = {
       examiner:
         "Ask only ONE brief natural follow-up IELTS speaking question in English based on the conversation. No feedback.",
@@ -168,10 +287,16 @@ app.post("/make-server-15330f1a/work", async (c) => {
         }),
         signal: AbortSignal.timeout(45000),
       });
+      if (response.status === 429)
+        return c.json({ error: "AI provider is busy. Try again shortly." }, 429);
       const data = await response.json();
       const text = data.choices?.[0]?.message?.content;
-      if (response.ok && typeof text === "string" && text) return c.json({ text, model });
-    } catch {}
+      if (response.ok && typeof text === "string" && text.trim()) return c.json({ text, model });
+    } catch (e) {
+      if (e instanceof Error && e.name === "TimeoutError")
+        return c.json({ error: "AI request timed out. Please retry." }, 504);
+      console.warn("AI provider request failed");
+    }
     return c.json({ error: "AI unavailable. Check provider credits or model and retry." }, 503);
   }
   return c.json({ error: "Action unavailable or not permitted." }, 403);
