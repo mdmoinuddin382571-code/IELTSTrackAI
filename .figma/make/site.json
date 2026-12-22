@@ -1,0 +1,11 @@
+{
+  "description": "IELTS Track AI — Prepare for IELTS Academic or General Training with guided practice, AI feedback, realistic mock tests, and personalized study plans that help you track progress.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  },
+  "title": "IELTS Track AI"
+}
