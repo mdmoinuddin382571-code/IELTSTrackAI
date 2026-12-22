@@ -1,4 +1,5 @@
 import Preview from "./Preview";
+import AppImage from "./AppImage";
 import { useState } from "react";
 import { Link } from "react-router";
 import {
@@ -21,7 +22,7 @@ export const slugs = skills.map((x) => x.toLowerCase());
 export function Logo() {
   return (
     <Link to="/" className="logo">
-      <img src="/symbol.svg" alt="" width="42" height="42" />
+      <AppImage src="/symbol.svg" alt="" width="42" height="42" />
       <span>
         IELTS Track <b>AI</b>
       </span>
@@ -46,7 +47,7 @@ export function Photos() {
           key={i}
           to={"/practice/" + slugs[[2, 0, 1, 3][i]]}
         >
-          <img src={`/student${i}.webp`} alt="" />
+          <AppImage src={`/student${i}.webp`} alt="" />
         </Link>
       ))}
       <Link to="/speaking" className="float sound">
@@ -305,7 +306,13 @@ export function Public({ page }: { page: string }) {
                 <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
                   {skills.map((s, i) => (
                     <Link className={`panel tone${i}`} key={s} to={"/practice/" + slugs[i]}>
-                      <img src={`/student${[1, 2, 0, 3][i]}.webp`} alt="" />
+                      <AppImage
+                        src={`/student${[1, 2, 0, 3][i]}.webp`}
+                        alt=""
+                        loading="lazy"
+                        width={506}
+                        height={506}
+                      />
                       <h3>{s}</h3>
                       {descriptions[i]}
                       <strong>Explore {s} →</strong>

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { account, day, remember, useStudent } from "./store";
 import { Code, Contact, Password } from "./Auth";
+import AppImage from "./AppImage";
 function Recovery({ method }: { method: "email" | "phone" }) {
   const { profile, updateProfile } = useStudent();
   const [msg, M] = useState(""),
@@ -130,7 +131,12 @@ export default function Settings() {
       <form name="profile" className="panel grid gap-3" onSubmit={submit}>
         <h3>Personal information</h3>
         {s.avatar && (
-          <img className="rounded-full size-20 object-cover" src={s.avatar} alt="Profile" />
+          <AppImage
+            avatar
+            className="rounded-full size-20 object-cover"
+            src={s.avatar}
+            alt="Profile photo"
+          />
         )}
         <label>
           Profile picture · JPEG, PNG or WebP, up to 100 KB
@@ -148,7 +154,17 @@ export default function Settings() {
                 return;
               }
               const reader = new FileReader();
-              reader.onload = () => save({ avatar: reader.result });
+              reader.onload = async () => {
+                const picture = new Image();
+                picture.src = String(reader.result);
+                try {
+                  await picture.decode();
+                } catch {
+                  M("This photo could not be decoded. Choose a different image.");
+                  return;
+                }
+                save({ avatar: picture.src });
+              };
               reader.onerror = () => M("Image could not be read.");
               reader.readAsDataURL(file);
             }}
