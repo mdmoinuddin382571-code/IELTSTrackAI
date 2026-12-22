@@ -1,0 +1,260 @@
+import { useEffect, useRef, useState } from "react";
+import { Mic, Play } from "lucide-react";
+import { api } from "./store";
+import { clock } from "./Exam";
+export function ListeningPlayer({
+  data,
+  part,
+  now,
+  busy,
+  play,
+}: {
+  data: { played: number[]; practice: boolean };
+  part: number;
+  now: number;
+  busy: boolean;
+  play: () => void;
+}) {
+  const player = useRef<HTMLAudioElement>(null),
+    [duration, D] = useState(0),
+    [pos, P] = useState(0),
+    [err, E] = useState(""),
+    [volume, V] = useState(0.85);
+  const track = data.practice ? part : Math.max(0, data.played.length - 1),
+    started = data.played[track],
+    elapsed = started ? (now - started) / 1000 : 0;
+  const playing = !!started && (!duration || elapsed < duration);
+  function resume() {
+    const a = player.current;
+    if (!a || !started || data.practice || !a.duration || elapsed >= a.duration) return;
+    a.currentTime = Math.max(0, elapsed);
+    a.play()
+      .then(() => E(""))
+      .catch(() => E("Enable audio to join the track in progress."));
+  }
+  useEffect(() => {
+    resume();
+  }, [started, track, duration]);
+  return (
+    <div className="audioDeck">
+      <b>Track {track + 1} / 4</b>
+      <audio
+        key={track}
+        ref={player}
+        src={`/river-${track}.mp3`}
+        controls={data.practice}
+        preload="metadata"
+        onError={() => E("Audio failed to load. Check connection.")}
+        onLoadedMetadata={(e) => {
+          D(e.currentTarget.duration);
+          e.currentTarget.volume = volume;
+          P(0);
+        }}
+        onTimeUpdate={(e) => P(e.currentTarget.currentTime)}
+      />
+      {!data.practice && (
+        <>
+          <button
+            className="btn"
+            disabled={busy || playing || data.played.length !== part || !duration}
+            onClick={play}
+          >
+            <Play size={15} />
+            {!duration
+              ? "Loading…"
+              : playing
+                ? "In progress"
+                : data.played.length === 4
+                  ? "Finished"
+                  : `Play section ${data.played.length + 1}`}
+          </button>
+          <progress aria-label="Playback" max={duration || 1} value={pos} />
+          <small>
+            {clock(Math.floor(pos))} / {clock(Math.floor(duration))}
+          </small>
+          <input
+            aria-label="Volume"
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={volume}
+            onChange={(e) => {
+              V(+e.target.value);
+              player.current!.volume = +e.target.value;
+            }}
+          />
+        </>
+      )}
+      {err && (
+        <button
+          onClick={() => {
+            player.current?.load();
+            E("");
+            resume();
+          }}
+        >
+          {err} Retry
+        </button>
+      )}
+    </div>
+  );
+}
+export function Recorder({
+  part,
+  prompt,
+  value,
+  write,
+  id,
+  practice,
+  elapsed,
+}: {
+  part: number;
+  prompt: string;
+  value: string;
+  write: (v: string) => void;
+  id: string;
+  practice: boolean;
+  elapsed: number;
+}) {
+  const [msg, M] = useState(""),
+    [recording, R] = useState(false),
+    [url, U] = useState(""),
+    [follow, F] = useState(""),
+    [busy, B] = useState(false),
+    [base, setBase] = useState(elapsed);
+  const rec = useRef<MediaRecorder | null>(null),
+    speech = useRef<any>(null),
+    alive = useRef(true);
+  const seconds = elapsed - base,
+    prep = part === 1 && seconds < 60,
+    remaining = [240, 180, 360][part] - seconds;
+  function stop() {
+    if (rec.current?.state === "recording") rec.current.stop();
+    rec.current?.stream.getTracks().forEach((t) => t.stop());
+    speech.current?.stop();
+    R(false);
+  }
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      stop();
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
+  useEffect(
+    () => () => {
+      if (url) URL.revokeObjectURL(url);
+    },
+    [url],
+  );
+  useEffect(() => {
+    if (remaining <= 0 && recording) stop();
+  }, [remaining, recording]);
+  async function record() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!alive.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const chunks: Blob[] = [];
+      const r = (rec.current = new MediaRecorder(stream));
+      r.ondataavailable = (e) => chunks.push(e.data);
+      r.onstop = () => {
+        if (alive.current) U(URL.createObjectURL(new Blob(chunks, { type: r.mimeType })));
+      };
+      r.start();
+      R(true);
+      M("");
+      const Recognition =
+        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      if (!Recognition) {
+        M("Speech recognition not supported. Type your transcript below.");
+        return;
+      }
+      const engine = (speech.current = new Recognition());
+      engine.lang = "en-GB";
+      engine.continuous = true;
+      engine.onresult = (e: any) => {
+        if (alive.current)
+          write(
+            (value + " " + Array.from(e.results, (x: any) => x[0].transcript).join(" "))
+              .trim()
+              .slice(0, 14000),
+          );
+      };
+      engine.onerror = () => M("Transcription unavailable. Type below.");
+      engine.start();
+    } catch {
+      stop();
+      M("Cannot start recording. Check microphone access and browser support.");
+    }
+  }
+  return (
+    <div className="voiceDesk">
+      <b>
+        {prep ? `Preparation ${clock(60 - seconds)}` : `Speaking ${clock(Math.max(0, remaining))}`}
+      </b>
+      <p>
+        Audio is temporary. Download it before switching parts. Only your transcript is submitted.
+        Browser transcription may process audio remotely.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button
+          className="btn light"
+          disabled={!window.speechSynthesis}
+          onClick={() => {
+            speechSynthesis.cancel();
+            speechSynthesis.speak(new SpeechSynthesisUtterance(follow || prompt));
+          }}
+        >
+          Hear prompt
+        </button>
+        <button
+          className="btn"
+          disabled={!recording && (prep || remaining <= 0)}
+          onClick={recording ? stop : record}
+        >
+          <Mic size={16} />
+          {recording ? "Stop" : "Record & transcribe"}
+        </button>
+        {practice && <button onClick={() => setBase(elapsed)}>Restart part timer</button>}
+      </div>
+      {url && (
+        <>
+          <audio src={url} controls />
+          <a download={`${id}-${part + 1}.webm`} href={url}>
+            Download recording
+          </a>
+        </>
+      )}
+      {part !== 1 && (
+        <button
+          disabled={busy || !value.trim() || recording}
+          onClick={async () => {
+            B(true);
+            try {
+              const r = await api(
+                "ai",
+                `Part ${part + 1}. Topic: ${prompt}. Previous question: ${follow}. Ask a different relevant question based on this response: ${value}`,
+                "examiner",
+              );
+              F(r.text);
+            } catch (e: any) {
+              M(e.message);
+            } finally {
+              B(false);
+            }
+          }}
+        >
+          {busy ? "Thinking…" : "Ask AI follow-up"}
+        </button>
+      )}
+      {follow && <p>{follow}</p>}
+      <p role="status">{msg}</p>
+      <b>Transcript</b>
+    </div>
+  );
+}

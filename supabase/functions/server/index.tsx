@@ -1,3 +1,4 @@
+import { exam } from "./exam/service.ts";
 import { Hono } from "npm:hono";
 import { cors } from "npm:hono/cors";
 import { logger } from "npm:hono/logger";
@@ -75,6 +76,7 @@ app.post("/make-server-15330f1a/work", async (c) => {
     role = user.app_metadata.role || "student",
     superuser = role === "super_admin",
     admin = superuser || role === "admin";
+  if (op === "exam") return c.json(await exam(user.id, value, admin));
   const session = "mock:" + user.id;
   const now = Date.now();
   if (admin && op === "users") {

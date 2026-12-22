@@ -1,3 +1,4 @@
+import ExamLobby from "./ExamLobby";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, useStudent } from "./store";
@@ -151,7 +152,8 @@ export default function Practice({ path }: { path: string }) {
       );
     return (
       <>
-        <h2>Mini mock tests</h2>
+        <ExamLobby />
+        <h3>Mini mock tests</h3>
         <p>
           Reading · 3 short answers · 5 minutes per test. No pausing or hints. Your timer continues
           if you leave. Opening another test resumes an active attempt. Desktop recommended.
@@ -159,7 +161,7 @@ export default function Practice({ path }: { path: string }) {
         {demo ? (
           <Link to="/login">Sign in for server-timed tests →</Link>
         ) : (
-          (mockTitles as string[]).map((x, j) => (
+          ((mockTitles || []) as string[]).map((x, j) => (
             <Link key={x} className="panel row" to={`/mock-tests/${j}/session/current`}>
               <h3>{x}</h3>Start test →
             </Link>
@@ -203,6 +205,11 @@ export default function Practice({ path }: { path: string }) {
     return (
       <>
         <h2>{voice ? "Speaking examiner" : "AI Tutor"}</h2>
+        {voice && (
+          <Link className="panel mb-5" to="/mock-tests?module=Speaking">
+            Full Speaking test · 3 parts · 13 minutes →
+          </Link>
+        )}
         {demo && (
           <p>
             AI requires a live account. <Link to="/login">Sign in →</Link>
@@ -366,6 +373,20 @@ export default function Practice({ path }: { path: string }) {
     return (
       <>
         <h2>{skills[i] || "All skills"} practice</h2>
+        <Link className="panel row mb-5" to={"/mock-tests?module=" + (skills[i] || "Full")}>
+          <div>
+            <h3>{skills[i] ? `Full ${skills[i]} test` : "Full IELTS mock examination"}</h3>
+            {i === 1
+              ? "2 tasks · 60 minutes"
+              : i === 0
+                ? "40 questions · 60 minutes"
+                : i === 2
+                  ? "40 questions · 30 minutes"
+                  : "Listening · Reading · Writing · Speaking"}
+          </div>
+          <span className="btn">Open test →</span>
+        </Link>
+        <h3>Short practice sessions</h3>
         <div className="flex flex-wrap gap-3 mb-4">
           {["All", ...skills].map((x, j) => (
             <Link

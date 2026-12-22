@@ -16,7 +16,7 @@ export const authPages = [
   "auth/callback",
 ];
 const pages = new Set(
-  "dashboard practice study-plan progress mock-tests speaking ai-tutor learn vocabulary grammar results achievements bookmarks notes settings profile notifications onboarding admin super-admin".split(
+  "mock-tests/session/exam dashboard practice study-plan progress mock-tests speaking ai-tutor learn vocabulary grammar results achievements bookmarks notes settings profile notifications onboarding admin super-admin".split(
     " ",
   ),
 );

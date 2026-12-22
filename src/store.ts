@@ -25,7 +25,7 @@ async function request(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ op, value, id, handle }),
-      signal: AbortSignal.timeout(op === "ai" ? 52000 : 20000),
+      signal: AbortSignal.timeout(op === "ai" || op === "exam" ? 52000 : 20000),
     },
   );
   const body = await r.json();

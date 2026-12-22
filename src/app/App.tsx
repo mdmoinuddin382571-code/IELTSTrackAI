@@ -10,6 +10,7 @@ import { Fragment, useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Public, info, Logo, lessons, skills, slugs, icons } from "../Public";
 import { api, ctx, account, session, remember, day } from "../store";
 const Student = lazy(() => import("../Student"));
+const Exam = lazy(() => import("../Exam"));
 const Practice = lazy(() => import("../Practice"));
 import {
   House,
@@ -393,7 +394,9 @@ function Workspace({ path }: { path: string }) {
                 </div>
               </div>
             )}
-            {["practice", "mock-tests", "ai-tutor", "speaking"].includes(page) ? (
+            {path === "mock-tests/session/exam" ? (
+              <Exam />
+            ) : ["practice", "mock-tests", "ai-tutor", "speaking"].includes(page) ? (
               <Practice key={path} path={path} />
             ) : (
               <Student key={path} path={path} />

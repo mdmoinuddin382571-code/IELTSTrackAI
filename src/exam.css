@@ -1,0 +1,386 @@
+.examLobby {
+  margin-bottom: 40px;
+}
+.examPill,
+.examBar strong {
+  background: #ebf2ff;
+  color: #1d50bf;
+  padding: 7px 13px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.moduleStrip,
+.examSelect {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.moduleStrip button {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  background: #f5f8fd;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 17px;
+}
+.moduleStrip button:hover,
+.moduleStrip button[aria-pressed="true"] {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.moduleStrip small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #48617e;
+}
+.examSelect {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 15px;
+}
+.soundcheck,
+.audioDeck,
+.examBar,
+.sectionTabs,
+.examBar strong,
+.markButton,
+.navigator button,
+.sectionTabs button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.soundcheck,
+.audioDeck {
+  flex-wrap: wrap;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.soundcheck audio,
+.audioDeck audio,
+.voiceDesk audio {
+  max-width: 100%;
+}
+.exam:has(.paper) main {
+  max-width: none;
+  padding: 0;
+}
+.examBar {
+  background: white;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 3%;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  gap: 18px;
+}
+.examBar strong {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 18px;
+}
+.examBar strong.urgent,
+.examError {
+  color: #a22b13;
+  background: #fff0ea;
+}
+.examError {
+  padding: 10px;
+  text-align: center;
+}
+.examBar small {
+  margin-left: auto;
+}
+.examBar .logo {
+  font-size: 20px;
+}
+.paperBody {
+  padding: 0 3% 18px;
+  max-width: 1720px;
+  margin: auto;
+}
+.sectionTabs {
+  padding: 12px 0;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.sectionTabs button,
+.markButton,
+.navigator button,
+.swap {
+  padding: 9px 13px;
+  font-size: 14px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.sectionTabs button:last-child {
+  margin-left: auto;
+}
+.sectionTabs button[aria-pressed="true"],
+.navigator button:hover,
+.markButton,
+.swap {
+  background: #e3edff;
+  color: #184ebe;
+}
+.sheet {
+  display: grid;
+}
+.sheet > section,
+.reviewBox,
+.navigator,
+.audioDeck {
+  border: 1px solid #dae3ef;
+  background: white;
+  border-radius: 16px;
+  padding: clamp(16px, 2vw, 32px);
+}
+.sheet > section {
+  overflow: auto;
+  height: clamp(380px, calc(100dvh - 345px), 900px);
+  line-height: 1.75;
+}
+.sheet h3 {
+  line-height: 1.4;
+  letter-spacing: -0.024em;
+  font-size: 21px;
+}
+.sheet p {
+  color: #334963;
+}
+.sheet fieldset {
+  min-width: 0;
+}
+.sheet textarea {
+  line-height: 1.65;
+}
+.sheet input[type="radio"] {
+  width: 18px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.option:has(:checked) {
+  border-color: var(--blue);
+  background: #edf5ff;
+}
+.divider {
+  cursor: col-resize;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+.divider:before {
+  content: "";
+  width: 5px;
+  height: 64px;
+  border-radius: 10px;
+  background: #b3c4da;
+}
+.markButton[aria-pressed="true"] {
+  background: #fff1ce;
+  color: #884204;
+}
+.summaryQ {
+  display: block;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  padding: 7px 0;
+  font-size: 14px;
+}
+.jump {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.jump button {
+  border: 1px solid #ccd7e6;
+  background: white;
+  border-radius: 8px;
+  font:
+    600 13px "Inter Variable",
+    sans-serif;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 35px;
+  padding: 0;
+}
+.jump .seen {
+  background: #e9edf3;
+}
+.jump .filled {
+  background: #d5f8ed;
+  color: #05624d;
+  border-color: #85d5bd;
+}
+.jump button[aria-current="step"] {
+  background: var(--blue);
+  color: white;
+}
+.jump .flagged {
+  border: 2px solid #ea970a;
+}
+.jump button svg {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  fill: #ffbd34;
+  color: #925000;
+}
+.navigator {
+  margin-top: 12px;
+  padding: 10px 18px;
+  font-size: 14px;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+.navigator .jump {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+}
+.navigator .jump button {
+  width: 100%;
+}
+.swap {
+  display: none;
+}
+.examWrap {
+  max-width: 980px;
+  margin: auto;
+}
+.examReport h2 {
+  margin-top: 24px;
+}
+.audioDeck {
+  padding: 9px 18px;
+  margin-top: 0;
+}
+.audioDeck progress {
+  flex: 1;
+  min-width: 80px;
+}
+.audioDeck input[type="range"] {
+  max-width: 100px;
+  padding: 0;
+  margin: 0;
+}
+.voiceDesk {
+  font-size: 14px;
+}
+.sheet td,
+.farmMap {
+  padding: 10px;
+  background: #eef5ff;
+  border: 2px solid white;
+  text-align: center;
+}
+.farmMap {
+  line-height: 2.4;
+}
+.sheet table {
+  width: 100%;
+  font-size: 14px;
+}
+.sheet tr:first-child {
+  font-weight: bold;
+}
+@media (max-width: 960px) {
+  .navigator .jump {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+  .moduleStrip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 740px) {
+  .examSelect {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .examBar {
+    gap: 6px;
+  }
+  .examBar .logo span,
+  .examBar > b {
+    display: none;
+  }
+  .examBar strong {
+    font-size: 14px;
+    padding: 7px;
+  }
+  .examBar .btn {
+    padding: 7px 10px;
+    min-height: 36px;
+  }
+  .swap {
+    display: block;
+    margin-bottom: 6px;
+  }
+  .sheet {
+    display: block;
+  }
+  .sheet.questions > section:first-child,
+  .sheet.source > section:last-child,
+  .divider {
+    display: none;
+  }
+  .sheet > section {
+    height: 48dvh;
+    min-height: 300px;
+  }
+  .sheet h3 {
+    font-size: 17px;
+  }
+  .navigator {
+    padding: 5px;
+  }
+  .navigator .row {
+    font-size: 11px;
+    gap: 3px;
+    text-align: center;
+  }
+  .navigator button,
+  .sectionTabs button,
+  .markButton {
+    font-size: 12px;
+    padding: 7px 4px;
+  }
+  .navigator .jump {
+    gap: 4px;
+  }
+  .jump button {
+    font-size: 11px;
+    height: 30px;
+  }
+  .sheet td {
+    padding: 5px;
+  }
+  .moduleStrip button {
+    padding: 10px;
+    font-size: 14px;
+  }
+  .sectionTabs button:last-child {
+    margin-left: 0;
+  }
+  .audioDeck {
+    padding: 7px;
+    font-size: 12px;
+  }
+  .navigator button {
+    gap: 1px;
+  }
+}
