@@ -36,6 +36,7 @@ try {
     if (r.resourceType() === "image") failures.push(`Image request failed at ${page.url()}`);
   });
   page.on("response", (r) => {
+    if (!r.ok()) failures.push(`${r.status()} ${new URL(r.url()).pathname}`);
     if (
       r.request().resourceType() === "image" &&
       (!r.ok() || !r.headers()["content-type"]?.startsWith("image/"))
@@ -72,9 +73,12 @@ try {
     else await page.goto(`${origin}/${path}`);
     await page.locator(selector).first().waitFor();
     assert.equal(new URL(page.url()).pathname, "/" + path);
-    if (path === "" || path === "features")
-      assert.equal(await page.locator(".panel img").count(), 4);
-    if (["", "login", "register", "forgot-password"].includes(path))
+    if (path === "") {
+      assert.equal(await page.locator(".portrait .learner").count(), 1);
+      assert.equal(await page.locator(".skillGrid img").count(), 4);
+    }
+    if (path === "features") assert.equal(await page.locator(".panel img").count(), 4);
+    if (["login", "register", "forgot-password"].includes(path))
       assert.equal(await page.locator(".photos img").count(), 4);
     if (path === "dashboard") await page.locator(".welcome > svg").waitFor();
     for (const img of await page.locator("img").all()) {
@@ -94,7 +98,7 @@ try {
         );
       });
       assert(ok, `Undecodable image, fallback or missing alt on /${path}`);
-      if (await img.evaluate((i) => !!i.closest(".photos,.panel")))
+      if (await img.evaluate((i) => !!i.closest(".photos,.panel,.portrait,.skillGrid")))
         assert(visible, `Hidden photo on /${path}`);
       checks++;
     }

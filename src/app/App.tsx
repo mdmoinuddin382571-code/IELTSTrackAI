@@ -6,7 +6,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router";
-import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { Fragment, useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Public, info, Logo, lessons, skills, slugs, icons } from "../Public";
 import { api, ctx, account, session, remember, day } from "../store";
 const Student = lazy(() => import("../Student"));
@@ -205,6 +205,17 @@ function Workspace({ path }: { path: string }) {
   const page = path.split("/")[0];
   const handle = useRef(session());
   useEffect(() => {
+    M(false);
+  }, [path]);
+  useEffect(() => {
+    if (!more) return;
+    const close = (e: KeyboardEvent) => {
+      if (e.key === "Escape") M(false);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [more]);
+  useEffect(() => {
     let live = true;
     function check() {
       if (session() !== handle.current) location.reload();
@@ -270,12 +281,17 @@ function Workspace({ path }: { path: string }) {
     sessionStorage.setItem("destination", "/" + path);
     return <Navigate replace to="/onboarding" />;
   }
+  const active = path.startsWith("learn/")
+    ? "learn"
+    : path.startsWith("practice/")
+      ? path.split("/").slice(0, 2).join("/")
+      : page;
   const links = menu.map(([u, t, b, I]) => (
     <Link
       key={u}
       to={"/" + u}
-      aria-current={path === u ? "page" : undefined}
-      className={path === u ? "chosen" : ""}
+      aria-current={active === u ? "page" : undefined}
+      className={active === u ? "chosen" : ""}
       onClick={() => M(false)}
     >
       <I size={18} />
@@ -323,7 +339,25 @@ function Workspace({ path }: { path: string }) {
             <>
               <aside className={more ? "expanded" : ""}>
                 <Logo />
-                {links}
+                {links.map((link, i) => (
+                  <Fragment key={menu[i][0]}>
+                    {[0, 5, 9, 13].includes(i) && (
+                      <span className="navLabel">
+                        {
+                          (
+                            {
+                              0: "Study",
+                              5: "Skills",
+                              9: "Learning tools",
+                              13: "Personal",
+                            } as Record<number, string>
+                          )[i]
+                        }
+                      </span>
+                    )}
+                    {link}
+                  </Fragment>
+                ))}
                 {["admin", "super_admin"].includes(data.role) && <Link to="/admin">Admin</Link>}
                 {data.role === "super_admin" && <Link to="/super-admin">Super Admin</Link>}
                 <button onClick={logout}>
@@ -346,7 +380,7 @@ function Workspace({ path }: { path: string }) {
                   <Logo />
                 </div>
                 <b className="pageTitle">
-                  {menu.find((x) => x[0] === path)?.[bn ? 2 : 1] || "IELTS Track AI"}
+                  {menu.find((x) => x[0] === active)?.[bn ? 2 : 1] || "IELTS Track AI"}
                 </b>
                 <div className="row">
                   <button onClick={() => save({ language: bn ? "English" : "বাংলা" })}>

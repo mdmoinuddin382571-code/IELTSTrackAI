@@ -1,3 +1,5 @@
+import AppImage from "./AppImage";
+import Library from "./Library";
 import Management from "./Management";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -5,7 +7,6 @@ import {
   Trophy,
   Flame,
   CalendarDays,
-  ArrowUpRight,
   Sparkles,
   Zap,
   Target,
@@ -133,8 +134,8 @@ export default function Student({ path }: { path: string }) {
         {marks.length
           ? marks.map((k) => (
               <Link key={k} className="panel" to={"/" + k.slice(5)}>
-                {lessons[+k.split("/").at(-1)!]?.[0] && k.includes("learn")
-                  ? lessons[+k.split("/").at(-1)!][0]
+                {lessons[+k.split("/").at(-1)!]?.title && k.includes("learn")
+                  ? lessons[+k.split("/").at(-1)!].title
                   : k.slice(5)}{" "}
                 →
               </Link>
@@ -143,36 +144,7 @@ export default function Student({ path }: { path: string }) {
       </>
     );
   }
-  if (page === "learn") {
-    const item = lessons[+id];
-    return item ? (
-      <article>
-        <h2>{item[0]}</h2>
-        <p>{item[1]}</p>
-        <p lang="bn">{item[2]}</p>
-        <div className="flex flex-wrap gap-5">
-          <button onClick={() => save({ ["mark:" + path]: !s["mark:" + path] })}>
-            {s["mark:" + path] ? "Remove bookmark" : "Bookmark"}
-          </button>
-          <button onClick={() => save({ ["done:" + path]: true })}>
-            {s["done:" + path] ? "Completed" : "Mark complete"}
-          </button>
-          <Link to="/practice">Practice →</Link>
-        </div>
-      </article>
-    ) : (
-      <>
-        <h2>Learning library</h2>
-        {lesson && <article>{lesson}</article>}
-        {lessons.map(([t], j) => (
-          <Link className="panel" key={t} to={"/learn/" + j}>
-            {s["done:learn/" + j] ? "Completed · " : ""}
-            {t} →
-          </Link>
-        ))}
-      </>
-    );
-  }
+  if (page === "learn") return <Library id={id} />;
   if (page === "grammar")
     return (
       <>
@@ -282,7 +254,22 @@ export default function Student({ path }: { path: string }) {
           <div key={j}>
             <strong>{q}</strong>
             <p className="whitespace-pre-wrap">{report.answers[j] || "Unanswered"}</p>
-            {report.keys[j] && <b>Answer: {report.keys[j]}</b>}
+            {report.keys[j] && (
+              <div className="answerNote">
+                <b>Answer: {report.keys[j]}</b>
+                {report.text.split(/(?<=[.!?])\s+/).map(
+                  (sentence: string, index: number) =>
+                    sentence
+                      .toLowerCase()
+                      .split(/[^a-z]+/)
+                      .includes(report.keys[j].toLowerCase()) && (
+                      <p key={index}>
+                        Evidence · Sentence {index + 1}: “{sentence}”
+                      </p>
+                    ),
+                )}
+              </div>
+            )}
           </div>
         ))}
         {report.feedback && (
@@ -535,7 +522,13 @@ export default function Student({ path }: { path: string }) {
             <Link className={`panel tone${i}`} key={t} to={"/practice/" + slugs[i]}>
               <div className="row">
                 <Icon />
-                <ArrowUpRight size={18} />
+                <AppImage
+                  className="skillArt"
+                  src={`/skill${i}.webp`}
+                  alt=""
+                  width={340}
+                  height={340}
+                />
               </div>
               <h3>{t}</h3>
               <small>

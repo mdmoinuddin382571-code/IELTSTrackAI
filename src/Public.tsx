@@ -1,10 +1,10 @@
 import Preview from "./Preview";
 import AppImage from "./AppImage";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router";
 import {
   ArrowRight,
-  Play,
+  CirclePlay,
   Menu,
   Sparkles,
   Check,
@@ -95,22 +95,87 @@ export function Photos() {
     </div>
   );
 }
-const nav = ["Features", "Practice", "Mock Tests", "AI Speaking", "Resources", "How It Works"];
+const descriptions = [
+  "Understand complex texts",
+  "Write with clarity",
+  "Train your ear",
+  "Speak with confidence",
+];
+const nav = ["Practice", "Mock Tests", "AI Tutor", "Resources", "How It Works"];
 const slug = (s: string) => s.toLowerCase().replaceAll(" ", "-");
+const menus: Record<string, string[]> = {
+  Practice: ["Practice", ...skills, "AI Speaking"],
+  Resources: ["Resources", "Learning Library", "Vocabulary", "Grammar", "Study Plan", "Progress"],
+};
 export function Header() {
-  const [open, set] = useState(false);
+  const [open, set] = useState(false),
+    [menu, select] = useState("");
+  const header = useRef<HTMLElement>(null);
+  const close = () => {
+    set(false);
+    select("");
+  };
+  useEffect(() => {
+    const outside = (e: PointerEvent) => {
+      if (!header.current?.contains(e.target as Node)) close();
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, []);
   return (
-    <header>
+    <header
+      ref={header}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          header.current
+            ?.querySelector<HTMLButtonElement>(
+              menu ? "nav button[aria-expanded=true]" : ".menu-toggle",
+            )
+            ?.focus();
+          if (menu) select("");
+          else close();
+        }
+      }}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close();
+      }}
+      onClick={(e) => {
+        if ((e.target as Element).closest("a")) close();
+      }}
+    >
       <div className="wrap row">
         <Logo />
-        <nav className={open ? "open" : ""} onClick={() => set(false)}>
-          {nav.map((n) => (
-            <Link key={n} to={"/" + slug(n)}>
-              {n}
-            </Link>
-          ))}
+        <nav className={open ? "open" : ""} aria-label="Main navigation">
+          {nav.map((n) =>
+            menus[n] ? (
+              <div key={n} className="navgroup">
+                <button aria-expanded={menu === n} onClick={() => select(menu === n ? "" : n)}>
+                  {n} <ChevronDown size={15} />
+                </button>
+                {menu === n && (
+                  <div className="flyout">
+                    {menus[n].map((item) => (
+                      <Link
+                        key={item}
+                        to={"/" + (skills.includes(item) ? "practice/" : "") + slug(item)}
+                      >
+                        {item === n ? "All " + item.toLowerCase() : item}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Link key={n} to={"/" + slug(n)}>
+                {n}
+              </Link>
+            ),
+          )}
           <Link className="lg:hidden" to="/login">
             Log in
+          </Link>
+          <Link className="lg:hidden" to="/register">
+            Create an account
           </Link>
         </nav>
         <div className="row actions">
@@ -118,13 +183,16 @@ export function Header() {
             Log in
           </Link>
           <Link className="btn" to="/register">
-            Get Started Free
+            Get Started Free <ArrowRight size={16} />
           </Link>
           <button
+            className="lg:hidden menu-toggle"
             aria-label="Menu"
             aria-expanded={open}
-            className="lg:hidden"
-            onClick={() => set(!open)}
+            onClick={() => {
+              select("");
+              set(!open);
+            }}
           >
             {open ? <X /> : <Menu />}
           </button>
@@ -133,89 +201,149 @@ export function Header() {
     </header>
   );
 }
-const descriptions = [
-  "Understand complex texts",
-  "Write with clarity",
-  "Train your ear",
-  "Speak with confidence",
-];
-function Strip() {
+function Landing() {
   return (
-    <div className="strip">
-      <div className="wrap">
-        {skills.map((s, i) => {
-          const Icon = icons[i];
-          return (
-            <Link key={s} to={"/practice/" + slugs[i]}>
-              <span className={"art a" + i}>
-                <Icon size={36} strokeWidth={1.8} />
-                <svg className="glints" viewBox="0 0 64 64" aria-hidden="true" fill="currentColor">
-                  <path d="M52 0q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9M8 42q1 5 6 6-5 1-6 6-1-5-6-6 5-1 6-6" />
-                </svg>
-              </span>
-              <div>
-                <h3>{s}</h3>
-                {descriptions[i]}
-              </div>
+    <main className="intro">
+      <div className="wrap cover">
+        <div className="pitch">
+          <div className="kicker">
+            <Sparkles size={16} fill="currentColor" /> AI-powered IELTS preparation
+          </div>
+          <h1>
+            Reach your target
+            <br />
+            <span>
+              IELTS band.
+              <svg viewBox="0 0 388 20" aria-hidden="true">
+                <path d="M2 17Q123 -7 361 7Q397 11 383 16Q170 5 5 20Z" fill="#ffbf20" />
+              </svg>
+            </span>
+          </h1>
+          <p>
+            Practice all four skills, get instant AI feedback, and follow a personalized study plan
+            for IELTS Academic or General Training.
+          </p>
+          <div className="introActions">
+            <Link className="btn" to="/register">
+              Start Practicing Free <ArrowRight size={19} />
             </Link>
-          );
-        })}
+            <button
+              className="btn light"
+              onClick={() => {
+                const el = document.getElementById("sample");
+                el?.focus({ preventScroll: true });
+                el?.scrollIntoView({
+                  behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+                    ? "instant"
+                    : "smooth",
+                });
+              }}
+            >
+              <CirclePlay size={21} /> Try a Demo
+            </button>
+          </div>
+          <div className="benefits">
+            <span>
+              <Check />
+              Free to start
+            </span>
+            <span>
+              <Check />
+              No credit card required
+            </span>
+          </div>
+        </div>
+        <div className="portrait">
+          <div className="sky" />
+          <div className="dotField" />
+          <AppImage
+            src="/study.webp"
+            className="learner"
+            alt="Student wearing headphones and taking notes at her laptop"
+            width={1024}
+            height={1024}
+          />
+          <svg aria-hidden="true" className="plane" viewBox="0 0 138 112" fill="none">
+            <path
+              d="M3 104Q43 112 55 76C63 43 26 49 33 68S85 62 96 33"
+              stroke="#669aff"
+              strokeDasharray="5 6"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <path d="M69 21 133 2 110 56 96 35 87 42 87 28Z" fill="#2468ef" />
+            <path d="M87 28 133 2 96 35 87 42Z" fill="#94bbff" />
+            <path d="m96 35-9 7 5-11 41-29Z" fill="#1447bb" />
+          </svg>
+          <svg
+            aria-hidden="true"
+            className="sunburst"
+            viewBox="0 0 72 80"
+            fill="none"
+            stroke="#ffb713"
+            strokeWidth="6"
+            strokeLinecap="round"
+          >
+            <path d="M9 29 15 6M26 40 50 18M37 57 65 52" />
+          </svg>
+          <Link to="/study-plan" className="goalFloat">
+            <span className="targetRing">8.0</span>
+            <span>
+              Target Band
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 85 22"
+                stroke="#10ac83"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              >
+                <path d="m2 19 15-9 13 5 14-9 12 5L79 2M72 2h7v7" />
+              </svg>
+            </span>
+          </Link>
+          <Link to="/speaking" className="micFloat">
+            <span>
+              <Mic size={23} />
+            </span>
+            <div>
+              AI Speaking
+              <Wave />
+            </div>
+          </Link>
+        </div>
       </div>
-    </div>
+    </main>
   );
 }
-export const lessons = [
-  [
-    "Skimming for purpose",
-    "Read the title, opening and final sentences first. Is the author comparing approaches or arguing for a change? Summarise the purpose in one sentence.",
-    "প্রথম ও শেষ বাক্য পড়ে লেখকের উদ্দেশ্য বোঝার চেষ্টা করুন।",
-  ],
-  [
-    "Finding evidence",
-    "Scan for names and dates, then read the surrounding sentences. “Demand doubled” means it rose by 100%, not 200%.",
-    "নাম ও তারিখ খুঁজে আশেপাশের বাক্য পড়ুন।",
-  ],
-  [
-    "Not given or false?",
-    "False requires a contradiction. If the text says a shop opens at nine but gives no closing time, a claim about closing time is Not Given.",
-    "তথ্য না থাকলে Not Given, বিপরীত হলে False।",
-  ],
-  [
-    "Task 1 overview",
-    "Group similar trends before describing numbers. Example: Overall, both cities grew, but growth was faster in Leeds.",
-    "সংখ্যা লেখার আগে প্রধান প্রবণতাগুলি তুলে ধরুন।",
-  ],
-  [
-    "Planning an argument",
-    "Choose your position and list two reasons. Support each with a specific example rather than repeating your claim.",
-    "নিজের মতামতের পক্ষে দুটি কারণ ও উদাহরণ দিন।",
-  ],
-  [
-    "Listening for changes",
-    "Listen past the first possible answer. “Tuesday would work — actually, make that Thursday” confirms Thursday.",
-    "প্রথম উত্তরটি বদলে যেতে পারে। শেষ পর্যন্ত শুনুন।",
-  ],
-  [
-    "Predicting an answer",
-    "Look at the gap. After “paid £” expect a number. After “travelled by” listen for transport.",
-    "শূন্যস্থান দেখে কী ধরনের শব্দ দরকার অনুমান করুন।",
-  ],
-  [
-    "Developing answers",
-    "Give a direct answer, a reason and a detail. “I cycle because the bus is slow. It saves ten minutes each way.”",
-    "উত্তরের সাথে কারণ ও বিস্তারিত তথ্য দিন।",
-  ],
-  [
-    "Cue card notes",
-    "Write keywords for who, where, when and why. Use them as prompts rather than reading complete sentences.",
-    "পুরো বাক্যের পরিবর্তে মূল শব্দ লিখুন।",
-  ],
-  [
-    "Test day tips",
-    "Check your centre’s instructions and bring the identification used for booking. Plan your journey in advance.",
-    "পরীক্ষার আগে পরিচয়পত্র ও কেন্দ্রের নির্দেশনা যাচাই করুন।",
-  ],
-];
+function SkillLinks() {
+  return (
+    <section className="wrap skillLinks">
+      <div className="row">
+        <h2>Practice by skill</h2>
+        <Link to="/practice">
+          View all practice <ArrowRight size={17} />
+        </Link>
+      </div>
+      <div className="skillGrid">
+        {skills.map((t, i) => (
+          <Link key={t} className={"tone" + i} to={"/practice/" + slugs[i]}>
+            <div>
+              <h3>{t}</h3>
+              <span>
+                Practice <ArrowRight size={16} />
+              </span>
+            </div>
+            <AppImage src={"/skill" + i + ".webp"} alt="" width={340} height={340} />
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+import { lessons } from "./lessons";
+export { lessons };
 export const info: Record<string, string> = {
   about:
     "IELTS Track AI is an independent practice platform for IELTS Academic and General Training learners. Revise Better. Score Higher.",
@@ -235,56 +363,8 @@ export function Public({ page }: { page: string }) {
       <Header />
       {home && (
         <>
-          <main className="hero wrap">
-            <div className="copy">
-              <div className="badge">
-                <Sparkles size={16} fill="#FBBF24" color="#e99800" /> AI-POWERED IELTS PREPARATION
-              </div>
-              <h1>
-                Your journey to a<br />
-                <em>
-                  higher IELTS band
-                  <svg viewBox="0 0 500 18">
-                    <path fill="#FBBF24" d="M2 15Q207 -9 496 11Q505 15 493 15Q227 4 4 18Z" />
-                  </svg>
-                </em>
-                <br />
-                starts here.
-                <svg
-                  className="rays"
-                  viewBox="0 0 54 50"
-                  fill="none"
-                  stroke="#FBBF24"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                >
-                  <path d="M5 26L13 5M18 33L40 15M26 44L49 41" />
-                </svg>
-              </h1>
-              <p>
-                Practice all four IELTS skills, take realistic mock tests, speak with an AI
-                examiner, and follow a personalized study plan designed around your target band.
-              </p>
-              <div className="flex gap-4 flex-wrap">
-                <Link className="btn" to="/register">
-                  Start Practicing Free <ArrowRight size={19} />
-                </Link>
-                <Link className="btn light" to="/features">
-                  <span className="play">
-                    <Play size={12} fill="white" />
-                  </span>
-                  Explore Platform
-                </Link>
-              </div>
-              <div className="checks">
-                <Check />
-                Academic & General Training <Check />
-                No credit card required
-              </div>
-            </div>
-            <Photos />
-          </main>
-          <Strip />
+          <Landing />
+          <SkillLinks />
         </>
       )}
       <div className="wrap sections">
@@ -299,7 +379,7 @@ export function Public({ page }: { page: string }) {
         ) : (
           <>
             {page === "features" && <Preview />}
-            {(home || page === "features") && (
+            {page === "features" && (
               <>
                 <label>EXPLORE THE PLATFORM</label>
                 <h2>Four skills. One study space.</h2>
@@ -321,7 +401,11 @@ export function Public({ page }: { page: string }) {
                 </div>
               </>
             )}
-            {home && <Preview />}
+            {home && (
+              <div id="sample" tabIndex={-1}>
+                <Preview />
+              </div>
+            )}
             {(home || page === "how-it-works") && (
               <article>
                 <label>HOW IT WORKS</label>
@@ -383,7 +467,7 @@ export function Public({ page }: { page: string }) {
               <article>
                 <label>LEARNING RESOURCES</label>
                 <h2>Learn a little every day.</h2>
-                {lessons.map(([t, d], i) => (
+                {lessons.slice(0, home ? 4 : lessons.length).map(({ title: t, guide: d }, i) => (
                   <details key={t}>
                     <summary>
                       {t}
@@ -394,6 +478,9 @@ export function Public({ page }: { page: string }) {
                   </details>
                 ))}
                 <br />
+                <Link className="btn small mr-5" to="/learn">
+                  Explore library <ArrowRight size={16} />
+                </Link>
                 <Link to="/vocabulary">Vocabulary →</Link>　<Link to="/grammar">Grammar →</Link>
               </article>
             )}
@@ -437,11 +524,13 @@ export function Public({ page }: { page: string }) {
         <div className="wrap">
           <Logo />
           <div className="flex flex-wrap gap-5 my-6">
-            {["About", ...nav, "Privacy", "Terms", "AI Disclaimer", "Contact"].map((x) => (
-              <Link key={x} to={"/" + slug(x)}>
-                {x}
-              </Link>
-            ))}
+            {["About", ...nav, "AI Speaking", "Privacy", "Terms", "AI Disclaimer", "Contact"].map(
+              (x) => (
+                <Link key={x} to={"/" + slug(x)}>
+                  {x}
+                </Link>
+              ),
+            )}
           </div>
           Independent preparation platform. Not affiliated with or endorsed by IELTS, the British
           Council, IDP or Cambridge.

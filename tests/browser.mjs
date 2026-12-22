@@ -32,7 +32,7 @@ try {
   await p.getByText(/404/).waitFor();
   for (let width of [320, 375, 390, 768, 1024, 1280, 1440]) {
     await p.setViewportSize({ width, height: 850 });
-    for (let path of ["login", "register", "forgot-password"]) {
+    for (let path of ["", "features", "login", "register", "forgot-password"]) {
       await go(path);
       if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
         errors.push(path + width);
@@ -63,11 +63,30 @@ try {
   }
   for (let width of [320, 375, 390, 768, 1024, 1280, 1440]) {
     await p.setViewportSize({ width, height: 850 });
-    for (let path of ["dashboard", "settings"]) {
+    for (let path of ["dashboard", "settings", "learn", "learn/21"]) {
       await go(path);
       if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
         errors.push(path + width);
     }
+  }
+  await go("learn");
+  await p.getByLabel("Module", { exact: true }).selectOption("Speaking");
+  await p.getByLabel("Level", { exact: true }).selectOption("Advanced");
+  await p.getByLabel("Search lessons").fill("generations");
+  await p.getByText("1 lesson", { exact: true }).waitFor();
+  assert.equal(await p.locator(".resource").count(), 1);
+  await p.getByRole("heading", { name: /comparing generations/ }).click();
+  await p.getByRole("button", { name: "Compare with an example answer" }).click();
+  await p.getByText(/Many learners now/).waitFor();
+  await p.getByRole("button", { name: /Favorite Part 3/ }).click();
+  await p.getByRole("button", { name: /Bookmark Part 3/ }).click();
+  await p.getByRole("button", { name: "Mark complete" }).click();
+  await p.reload();
+  await p.getByRole("button", { name: "Completed" }).waitFor();
+  await go("learn");
+  for (const name of ["Favorites", "Recent", "Bookmarks", "Completed"]) {
+    await p.getByRole("button", { name, exact: true }).click();
+    await p.getByRole("heading", { name: /comparing generations/ }).waitFor();
   }
   assert.deepEqual(errors, []);
   console.log("Chromium fixture passed");
