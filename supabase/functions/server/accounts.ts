@@ -110,7 +110,11 @@ async function profile(user: User) {
     .eq("user_id", user.id)
     .gt("expires_at", new Date().toISOString());
   if (sessions.error) throw sessions.error;
-  return { ...data, ...contacts(user), sessions: sessions.data };
+  const picture = user.user_metadata?.avatar_url ?? user.user_metadata?.picture;
+  const avatar =
+    typeof picture === "string" && /^https:\/\/[^\s"'<>]{1,500}$/.test(picture) ? picture : null;
+  const google = !!user.identities?.some((i) => i.provider === "google");
+  return { ...data, ...contacts(user), avatar, google, sessions: sessions.data };
 }
 export { profile };
 function contact(method: unknown, raw: unknown) {
@@ -131,6 +135,27 @@ function contact(method: unknown, raw: unknown) {
   );
   return { email: value };
 }
+function sessionIdOf(jwt: string) {
+  try {
+    return JSON.parse(atob(jwt.split(".")[1].replaceAll("-", "+").replaceAll("_", "/"))).session_id;
+  } catch {
+    return undefined;
+  }
+}
+// The browser only ever holds this opaque handle; the Auth session stays on the server side of the link.
+async function issueHandle(accessToken: string, userId: string, days: number) {
+  const session_id = sessionIdOf(accessToken);
+  requireValue(typeof session_id === "string", "Sign-in could not be completed. Please try again.");
+  const handle = crypto.randomUUID() + crypto.randomUUID();
+  const { error } = await db.from("ielts_sessions").insert({
+    digest: await hash(handle),
+    session_id,
+    user_id: userId,
+    expires_at: new Date(Date.now() + days * 86400000).toISOString(),
+  });
+  if (error) throw error;
+  return handle;
+}
 export async function account(op: string, v: Record<string, unknown>, token: string, ip: string) {
   const client = auth();
   const username = field(v.username).toLowerCase(),
@@ -150,6 +175,7 @@ export async function account(op: string, v: Record<string, unknown>, token: str
     let email: string | null | undefined;
     if (op === "register") {
       password(v.password);
+      requireValue(v.confirm === undefined || v.confirm === v.password, "Passwords do not match.");
       requireValue(name && name.length <= 100, "Enter your full name.");
       email = alias();
       const taken = await db
@@ -204,18 +230,34 @@ export async function account(op: string, v: Record<string, unknown>, token: str
       session && session.user.email === email,
       op === "register" ? "Account created. Please sign in." : "Incorrect username or password.",
     );
-    const session_id = JSON.parse(
-      atob(session.access_token.split(".")[1].replaceAll("-", "+").replaceAll("_", "/")),
-    ).session_id;
-    const handle = crypto.randomUUID() + crypto.randomUUID();
-    const { error } = await db.from("ielts_sessions").insert({
-      digest: await hash(handle),
-      session_id,
-      user_id: session.user.id,
-      expires_at: new Date(Date.now() + (v.remember === true ? 30 : 1) * 86400000).toISOString(),
-    });
-    if (error) throw error;
+    const handle = await issueHandle(
+      session.access_token,
+      session.user.id,
+      v.remember === true ? 30 : 1,
+    );
     return { handle, ownerId: session.user.id };
+  }
+  if (op === "oauth") {
+    await limit("oauth:" + ip, 30);
+    const failed = "Google sign-in was unsuccessful. Please try again.";
+    const jwt = typeof v.accessToken === "string" ? v.accessToken : "";
+    requireValue(jwt.length > 20 && jwt.length < 4096 && jwt.split(".").length === 3, failed);
+    // Auth verifies the signature, expiry and that the session still exists.
+    const { data, error } = await db.auth.getUser(jwt);
+    const user = data.user as (User & { banned_until?: string }) | null;
+    if (error || !user) console.warn("OAuth token rejected", error?.status);
+    requireValue(user && !(Date.parse(user.banned_until || "") > Date.now()), failed);
+    requireValue(
+      user.identities?.some((i) => i.provider === "google"),
+      failed,
+    );
+    requireValue(
+      user.email_confirmed_at && user.email,
+      "Your Google account has no verified email address.",
+    );
+    const handle = await issueHandle(jwt, user.id, 30);
+    // An account created seconds ago by this sign-in is new; anything older is a returning user.
+    return { handle, ownerId: user.id, created: Date.now() - Date.parse(user.created_at) < 120000 };
   }
   if (op === "recover" || op === "reset") {
     const target = contact(v.method, v.contact);
@@ -308,6 +350,14 @@ export async function account(op: string, v: Record<string, unknown>, token: str
     if (op === "enroll") {
       await limit("send:" + JSON.stringify(target), 3);
       const { error } = await client.updateUser(target);
+      requireValue(
+        (error as { code?: string } | null)?.code !== "email_exists" &&
+          (error as { code?: string } | null)?.code !== "phone_exists",
+        target.phone
+          ? "This phone number is already registered."
+          : "This email is already registered.",
+        409,
+      );
       requireValue(!error, "Could not send a code. Check your details or contact support.");
       return { ok: true };
     }

@@ -17,6 +17,7 @@ let missingSchema = false;
 let usernameTaken = false;
 let createStatus = 200;
 let lastEmail = "";
+let oauthUser: Record<string, unknown> | null = null;
 let active = "Reading";
 let stored: string | undefined;
 globalThis.fetch = async (input, init) => {
@@ -35,6 +36,10 @@ globalThis.fetch = async (input, init) => {
     lastEmail = JSON.parse(String(init.body)).email;
     return Response.json({ id: "new-user", email: lastEmail });
   }
+  if (url.pathname.endsWith("/auth/v1/user") && init?.method === "GET")
+    return oauthUser
+      ? Response.json(oauthUser)
+      : Response.json({ msg: "private detail" }, { status: 401 });
   if (url.pathname.endsWith("/auth/v1/token")) {
     const payload = btoa(JSON.stringify({ session_id: crypto.randomUUID() })).replaceAll("=", "");
     return Response.json({
@@ -319,6 +324,43 @@ const ready = await (
 assert.equal(ready.accounts, true);
 assert.equal(ready.migrations, "applied");
 assert(!JSON.stringify(ready).includes(anon));
+const google = (extra: Record<string, unknown> = {}) => ({
+  id: "g-user",
+  email: "learner@gmail.com",
+  email_confirmed_at: "2026-01-01T00:00:00Z",
+  created_at: new Date().toISOString(),
+  app_metadata: { provider: "google" },
+  user_metadata: { full_name: "Gina Learner", picture: "https://lh3.googleusercontent.com/a/x" },
+  identities: [{ provider: "google" }],
+  ...extra,
+});
+const jwt = () =>
+  `h.${btoa(JSON.stringify({ session_id: crypto.randomUUID() })).replaceAll("=", "")}.s`;
+oauthUser = google();
+const viaGoogle = await account("oauth", { accessToken: jwt() }, 200);
+assert.equal(viaGoogle.handle.length, 72);
+assert.equal(viaGoogle.ownerId, "g-user");
+assert.equal(viaGoogle.created, true);
+oauthUser = google({ created_at: "2025-01-01T00:00:00Z" });
+assert.equal((await account("oauth", { accessToken: jwt() }, 200)).created, false);
+for (const bad of [
+  google({ identities: [{ provider: "email" }] }),
+  google({ email_confirmed_at: null }),
+  google({ banned_until: "2999-01-01T00:00:00Z" }),
+])
+  ((oauthUser = bad), await account("oauth", { accessToken: jwt() }, 400));
+oauthUser = null;
+assert.match(
+  (await account("oauth", { accessToken: jwt() }, 400)).error,
+  /Google sign-in was unsuccessful/,
+);
+await account("oauth", { accessToken: "not-a-token" }, 400);
+await account("oauth", {}, 400);
+assert.match(
+  (await account("register", { ...signup, confirm: "different-pass-9" }, 400)).error,
+  /do not match/,
+);
+await account("register", { ...signup, confirm: signup.password }, 200);
 await account("login", { username: "test_learner", password: "correct-horse-1" }, 400).catch(
   () => {},
 );

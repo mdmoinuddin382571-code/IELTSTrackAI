@@ -24,9 +24,9 @@ try {
         headers,
         json: { state: { ready: true }, profile: { full_name: "Test" } },
       });
-    if(value.action==='assess'){
-      if(fail)return route.fulfill({headers,status:503,json:{code:'AI_CREDIT'}});
-      exam.results.find(r=>r.module===value.module).feedback='Assessment recovered';
+    if (value.action === "assess") {
+      if (fail) return route.fulfill({ headers, status: 503, json: { code: "AI_CREDIT" } });
+      exam.results.find((r) => r.module === value.module).feedback = "Assessment recovered";
     }
     if (value.action === "begin") begin(exam, Date.now());
     if (value.action === "submit") {
@@ -122,10 +122,14 @@ try {
   }
   await p.getByText("Exam report").waitFor();
   assert.equal(await p.locator(".examReport article").count(), 4);
-  fail=true;
-  await button('Request AI feedback on both tasks').click();await p.getByText(/credits are exhausted/).waitFor();
-  assert.equal(await p.locator('.examReport article').count(),4);assert.equal(exam.results[2].draft.answers[0],'Original answer 0');fail=false;
-  await button('Request AI feedback on both tasks').click();await p.getByText('Assessment recovered').waitFor();
+  fail = true;
+  await button("Request AI feedback on both tasks").click();
+  await p.getByText(/credits are exhausted/).waitFor();
+  assert.equal(await p.locator(".examReport article").count(), 4);
+  assert.equal(exam.results[2].draft.answers[0], "Original answer 0");
+  fail = false;
+  await button("Request AI feedback on both tasks").click();
+  await p.getByText("Assessment recovered").waitFor();
   assert.deepEqual(errors, []);
   console.log("Exam browser fixture passed");
 } finally {

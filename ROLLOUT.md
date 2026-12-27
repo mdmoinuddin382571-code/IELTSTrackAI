@@ -28,3 +28,26 @@ Vercel serves only the static frontend and needs **no environment variables**. T
 5. Test registration, sign-out, sign-in, password recovery, a guest AI request and one exam on the Vercel URL.
 
 Error codes the app now reports: `DB_SETUP` (migrations missing), `SERVER_CONFIG` (a secret is missing; the function log names the variable), `BOOT_ERROR` (function failed to start; check Edge Function logs), `REG_FAILED` (Auth rejected a valid signup; the log has status and code only).
+
+## Google sign-in (Supabase Auth, PKCE)
+
+Flow: the browser starts Google OAuth through Supabase (`/auth/v1/authorize`), Google returns to Supabase, Supabase returns to `<your site>/auth/callback?code=…`, the browser exchanges the code (PKCE, public anon key only), then sends the resulting access token to the Edge Function `account` operation `oauth`. The function verifies it with Supabase Auth, requires a Google identity with a verified email, and issues the same opaque session handle used by username sign-in. The temporary OAuth data is then removed from the browser. No Google secret ever reaches the frontend or Vercel.
+
+Required configuration (cannot be done from the repository):
+
+1. **Google Cloud Console** → APIs & Services → Credentials → Create OAuth client ID → *Web application*.
+   - Authorized redirect URI: `https://xsxheifxaunbjvbwybio.supabase.co/auth/v1/callback` (this is the Supabase callback, not the app).
+   - Authorized JavaScript origins (optional for this flow): each site origin below.
+   - OAuth consent screen: scopes `openid`, `email`, `profile`. While the app is in *Testing*, add testers; publish it for the public.
+2. **Supabase** → Authentication → Providers → Google: enable, paste the Client ID and Client Secret, save.
+3. **Supabase** → Authentication → URL Configuration:
+   - Site URL: your production origin, e.g. `https://<your-domain>`.
+   - Redirect URLs (exact callback path, one per origin):
+     - `https://<your-domain>/auth/callback` (and any custom domain)
+     - `https://*-<your-vercel-team>.vercel.app/auth/callback` for preview deployments
+     - `http://localhost:8443/auth/callback` for local development (default port in `vite.config.ts`)
+     - the Make preview origin, copied from the preview's address bar, plus `/auth/callback`
+4. Run `supabase/setup.sql` again (or `supabase/migrations/005_oauth_profiles.sql`). It is safe to repeat and lets Google users, who have no reserved username, receive a profile.
+5. Redeploy the Edge Function from Make settings so the `oauth` operation is live.
+
+Notes: Google accounts whose verified email matches an existing account's verified recovery email are linked to that account by Supabase, not duplicated. Username-and-password accounts use internal `@login.invalid` addresses and cannot collide with a Google email. The Google picture and name are kept in the Auth user's metadata and returned in the profile (`avatar`, `google`); the app's photo component deliberately only displays local uploads.

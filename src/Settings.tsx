@@ -7,7 +7,12 @@ function Recovery({ method }: { method: "email" | "phone" }) {
   const { profile, updateProfile } = useStudent();
   const [msg, M] = useState(""),
     [busy, B] = useState(false),
-    [pending, P] = useState("");
+    [pending, P] = useState(() => {
+      // Set by registration after it sent a verification code to the recovery email.
+      const waiting = method === "email" ? sessionStorage.getItem("pending-recovery") : null;
+      if (waiting) sessionStorage.removeItem("pending-recovery");
+      return waiting || "";
+    });
   const label = method === "phone" ? "Phone" : "Email";
   return (
     <form

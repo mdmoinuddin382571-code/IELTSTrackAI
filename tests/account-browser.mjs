@@ -41,6 +41,7 @@ try {
     await p.locator("[name=name]").fill("Test Learner");
     await p.locator("[name=username]").fill("test_learner");
     await p.locator("[name=password]").fill("correct-horse-1");
+    await p.locator("[name=confirm]").fill("correct-horse-1");
     await button("Create My Account").click();
   }
   const cases = [
@@ -78,6 +79,16 @@ try {
     assert.equal(await p.getByText(/private|Function failed|undefined/).count(), 0);
     assert.equal(await p.evaluate(() => sessionStorage.getItem("ielts-session")), null);
   }
+  // Mismatched confirmation never reaches the server.
+  const before = seen.length;
+  await p.goto(root + "/register");
+  await p.locator("[name=name]").fill("Test Learner");
+  await p.locator("[name=username]").fill("test_learner");
+  await p.locator("[name=password]").fill("correct-horse-1");
+  await p.locator("[name=confirm]").fill("different-horse-2");
+  await button("Create My Account").click();
+  await p.getByText("Passwords do not match.").waitFor();
+  assert.equal(seen.length, before);
   reply = { status: 200, json: { handle: "h".repeat(72), ownerId: "owner" } };
   await submit();
   await p.waitForURL("**/dashboard");

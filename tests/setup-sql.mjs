@@ -48,6 +48,14 @@ async function check(db, label) {
     1,
     label + " existing user keeps a profile",
   );
+  // Google sign-up: no reserved username, display name arrives as full_name.
+  await db.exec(
+    `insert into auth.users(raw_user_meta_data,raw_app_meta_data) values ('{"full_name":"Gina Learner"}','{"provider":"google"}')`,
+  );
+  const g = (
+    await db.query("select username,full_name from ielts_profiles where full_name='Gina Learner'")
+  ).rows;
+  assert.deepEqual(g, [{ username: null, full_name: "Gina Learner" }], label + " google profile");
   for (const role of ["anon", "authenticated"]) {
     await db.exec("set role " + role);
     for (const t of tables)
@@ -76,6 +84,7 @@ await migrated.exec(
 for (const n of ["001_secure_workspace", "002_accounts", "003_exam_sessions", "004_speaking_clips"])
   await migrated.exec(read(`supabase/migrations/${n}.sql`, "utf8"));
 await migrated.exec(`insert into public.kv_store_15330f1a values('keep','{"a":1}')`);
+await migrated.exec(read("supabase/migrations/005_oauth_profiles.sql", "utf8"));
 await migrated.exec(setup);
 assert.equal(
   (await migrated.query("select value->>'a' a from kv_store_15330f1a where key='keep'")).rows[0].a,

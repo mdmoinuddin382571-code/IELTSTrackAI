@@ -150,6 +150,7 @@ try {
   await p.locator("[name=name]").fill("Student");
   await p.locator("[name=username]").fill("student");
   await p.locator("[name=password]").fill("fixture-only");
+  await p.locator("[name=confirm]").fill("fixture-only");
   await button("Create My Account").click();
   await button("Save my session").waitFor();
   assert.equal(writes, 0);
