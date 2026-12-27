@@ -139,7 +139,12 @@ try {
     for (const path of "dashboard dashboard/progress dashboard/study-plan practice practice/reading practice/reading/0 practice/writing practice/writing/0 practice/listening practice/listening/0 practice/speaking mock-tests ai-tutor learning-library learn/0 vocabulary grammar achievements notifications results bookmarks notes settings profile".split(
       " ",
     ))
-      await audit(path, ".workspace main");
+      await audit(
+        path,
+        ["practice/reading/0", "practice/listening/0"].includes(path)
+          ? ".longRead"
+          : ".workspace main",
+      );
     await page.evaluate(() => sessionStorage.setItem("ielts-session", "local-fixture"));
     await audit("profile", "input[type=file]");
     await page.locator("input[type=file]").setInputFiles("public/student1.webp");

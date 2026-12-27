@@ -1,10 +1,12 @@
+import AudioBar from "../AudioBar";
+import { papers, timestamp, submitTopic } from "../topics/bank";
 import { useState, useRef, useEffect } from "react";
 import { Link } from "react-router";
 import { ArrowLeft, Flag, Timer, GripVertical } from "lucide-react";
 import { useStudent } from "../store";
 import Theme from "../Theme";
 import Passage, { type Mark } from "./Passage";
-import { parts, levels, library, legacy, complete, type Question } from "./paper";
+import { library, legacy, complete, type Question } from "./paper";
 import { Item } from "./Question";
 import type { Grade } from "./grade";
 import "./long.css";
@@ -14,13 +16,13 @@ type Attempt = {
   flags: number[];
   marks: Mark[];
   at: number;
-  result?: Grade;
+  result?: Array<Grade[number] & { transcript?: string }>;
   end?: number;
   finished?: number;
 };
-const paper = library[0];
+
 const empty: Attempt = {
-  version: paper.id,
+  version: library[0].id,
   answers: Array(40).fill(""),
   flags: [],
   marks: [],
@@ -67,10 +69,17 @@ function Insights({ questions, result }: { questions: Question[]; result: Grade 
     </details>
   );
 }
-export default function LongRead() {
+export default function LongRead({ index }: { index?: number }) {
+  const selected = index === undefined ? null : papers[index];
+  const track = selected?.audio ? selected : null;
+  const paper = selected || library[0];
+  const { parts, levels } = paper;
+  const key = selected ? paper.id + ":attempt" : "longRead1",
+    hist = selected ? paper.id + ":history" : "readingHistory";
+  const fresh = { ...empty, version: paper.id };
   const { s, save, guest } = useStudent();
-  const current: Attempt = s.longRead1 || empty,
-    history: Attempt[] = s.readingHistory || [];
+  const current: Attempt = s[key] || fresh,
+    history: Attempt[] = s[hist] || [];
   const [archive, open] = useState(-1),
     [at, setAt] = useState(current.at),
     [source, toggle] = useState(false),
@@ -85,7 +94,7 @@ export default function LongRead() {
   const d = history[archive] || current,
     { answers, flags, marks, result } = d,
     questions = d.version ? paper.questions : legacy;
-  const part = at < 13 ? 0 : at < 26 ? 1 : 2,
+  const part = track ? Math.floor(at / 10) : at < 13 ? 0 : at < 26 ? 1 : 2,
     first = parts[part],
     last = parts[part + 1],
     done = (i: number) => complete(i, answers[i], questions[i]),
@@ -100,7 +109,7 @@ export default function LongRead() {
       (current.end && !current.result && Date.now() >= current.end)
     )
       return;
-    save({ longRead1: { ...current, ...p } });
+    save({ [key]: { ...current, ...p } });
   }
   function navigate(i: number) {
     setAt(i);
@@ -133,14 +142,19 @@ export default function LongRead() {
     pending.current = true;
     lock(true);
     try {
-      const { grade, audit } = await import("./grade");
-      if (audit().length) throw Error();
+      const results =
+        index !== undefined
+          ? await submitTopic(index, current.answers)
+          : await import("./grade").then(({ grade, audit }) => {
+              if (audit().length) throw Error();
+              return grade(current.answers, !current.version);
+            });
       const finished = {
         ...current,
-        result: grade(current.answers, !current.version),
+        result: results,
         finished: Date.now(),
       };
-      save({ longRead1: finished });
+      save({ [key]: finished });
       open(-1);
       toggle(false);
       show(true);
@@ -173,20 +187,20 @@ export default function LongRead() {
     setAt(i);
     if (innerWidth <= 800) toggle(true);
     requestAnimationFrame(() =>
-      document.querySelector(".canonical [data-evidence]")?.scrollIntoView({ block: "center" }),
+      document.querySelector(".longSource [data-evidence]")?.scrollIntoView({ block: "center" }),
     );
   }
   return (
     <div className={"longRead " + (source ? "sourceOn" : "")}>
       <div className="longBar">
-        <Link to="/practice/reading">
+        <Link to={track ? "/practice/listening" : "/practice/reading"}>
           <ArrowLeft size={17} /> Exit
         </Link>
         <b>
           IELTS Track AI{" "}
           <span>
             {" "}
-            / Reading practice · Part {part + 1}
+            / {track ? "Listening" : "Reading"} practice · Part {part + 1}
             <br />
             {paper.title} · {answered}/40
           </span>
@@ -235,7 +249,7 @@ export default function LongRead() {
       )}
       <div className="readSwitch">
         <button aria-pressed={source} onClick={() => toggle(true)}>
-          Passage
+          {track ? "Audio" : "Passage"}
         </button>
         <button aria-pressed={!source} onClick={() => toggle(false)}>
           Questions
@@ -246,18 +260,40 @@ export default function LongRead() {
         style={{ gridTemplateColumns: `minmax(0,${width}fr) 14px minmax(0,${100 - width}fr)` }}
         inert={busy}
       >
-        <Passage
-          key={archive + ":" + (current.finished || 0)}
-          marks={marks}
-          evidence={result?.[at]?.evidence}
-          save={(marks) =>
-            archive < 0
-              ? patch({ marks })
-              : save({
-                  readingHistory: history.map((a, j) => (j === archive ? { ...a, marks } : a)),
-                })
-          }
-        />
+        {track ? (
+          <section className="longSource">
+            <h2>
+              {track.title} · Part {part + 1}
+            </h2>
+            <p>Original practice · Synthetic voices</p>
+            <AudioBar key={part} src={`/practice/${track.id}-${part}.mp3`} />
+            {result &&
+              result.slice(first, last).map(({ transcript: line }, j) => (
+                <p
+                  key={j}
+                  data-evidence={first + j === at ? true : undefined}
+                  className="whitespace-pre-line my-4"
+                >
+                  <b>{timestamp(track.id, first + j)}</b> {line}
+                </p>
+              ))}
+          </section>
+        ) : (
+          <Passage
+            text={paper.paragraphs.join("\n")}
+            title={paper.title}
+            key={archive + ":" + (current.finished || 0)}
+            marks={marks}
+            evidence={result?.[at]?.evidence}
+            save={(marks) =>
+              archive < 0
+                ? patch({ marks })
+                : save({
+                    [hist]: history.map((a, j) => (j === archive ? { ...a, marks } : a)),
+                  })
+            }
+          />
+        )}
         <div
           className="readHandle"
           role="separator"
@@ -293,7 +329,9 @@ export default function LongRead() {
         >
           {review ? (
             <>
-              <h2>{result ? "Reading results" : "Review answers"}</h2>
+              <h2>
+                {result ? (track ? "Listening results" : "Reading results") : "Review answers"}
+              </h2>
               {!!history.length && (
                 <label>
                   Practice history
@@ -368,7 +406,7 @@ export default function LongRead() {
                   <button
                     className="btn"
                     onClick={() => {
-                      save({ readingHistory: [current, ...history], longRead1: empty });
+                      save({ [hist]: [current, ...history], [key]: fresh });
                       show(false);
                       setAt(0);
                       panel.current?.scrollTo(0, 0);
@@ -389,7 +427,11 @@ export default function LongRead() {
               </h2>
               <p>
                 Questions {first + 1}–{last} ·{" "}
-                {result ? "Answer review" : "Single-passage practice, not a full mock"}
+                {result
+                  ? "Answer review"
+                  : track
+                    ? "Listening practice"
+                    : "Original practice · Single passage"}
                 <br />
                 {guest
                   ? "Guest · Sign in for permanent saving. Refresh ends this session."
@@ -400,6 +442,13 @@ export default function LongRead() {
                 return (
                   <Item
                     key={q.id}
+                    excerpt={
+                      result
+                        ? (track ? timestamp(track.id, i) + " · " : "") +
+                          (result[i].transcript || paper.paragraphs[result[i].evidence])
+                        : undefined
+                    }
+                    audio={!!track}
                     q={q}
                     v={answers[i]}
                     r={result?.[i]}
@@ -421,8 +470,8 @@ export default function LongRead() {
                 {part > 0 && (
                   <button onClick={() => navigate(parts[part - 1])}>← Previous part</button>
                 )}
-                <button className="btn" onClick={() => (part === 2 ? summary() : next(last))}>
-                  {part === 2 ? "Review answers" : "Next part →"}
+                <button className="btn" onClick={() => (last === 40 ? summary() : next(last))}>
+                  {last === 40 ? "Review answers" : "Next part →"}
                 </button>
               </div>
             </>

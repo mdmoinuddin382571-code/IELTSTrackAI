@@ -403,7 +403,8 @@ function Workspace({ path }: { path: string }) {
       E(e.message);
     }
   };
-  const exam = path.includes("/session/");
+  const topicRoute = /^practice\/(reading|listening)\/([012])$/.exec(path);
+  const exam = !!topicRoute || path.includes("/session/");
   return (
     <ctx.Provider
       value={{
@@ -670,7 +671,12 @@ function Workspace({ path }: { path: string }) {
               <SavePrompt key={prompt} message={prompt} onClose={() => promptSave("")} />
             )}
             <Suspense fallback={<Loading />}>
-              {path === "practice/reading/session/streets" ? (
+              {topicRoute ? (
+                <LongRead
+                  key={path}
+                  index={Number(topicRoute[2]) + (topicRoute[1] === "listening" ? 3 : 0)}
+                />
+              ) : path === "practice/reading/session/streets" ? (
                 <LongRead />
               ) : path === "mock-tests/session/exam" ? (
                 <Exam key={search} />

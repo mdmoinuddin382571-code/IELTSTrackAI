@@ -52,6 +52,11 @@ try {
     await p.locator(".topicFilters select").last().selectOption("Title");
     assert.equal(await p.locator(".topicFilters select").last().inputValue(), "Title");
     await p.locator(".topicCard h2 a").first().click();
+    if (path.endsWith("reading") || path.endsWith("listening")) {
+      await p.locator(".numberStrip").waitFor();
+      assert.equal(await p.locator(".numberStrip button").count(), 40);
+      continue;
+    }
     await p.locator(".topicSet .btn").first().waitFor();
     await p.reload();
     await p.locator(".topicSet .btn").first().click();

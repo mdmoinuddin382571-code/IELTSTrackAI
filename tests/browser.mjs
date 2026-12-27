@@ -51,7 +51,7 @@ try {
   )) {
     await go(path);
     await p.reload();
-    await p.locator(".workspace main").waitFor();
+    await p.locator(path === "practice/reading/0" ? ".longRead" : ".workspace main").waitFor();
     if (/404|Unable to load/.test(await p.locator("body").innerText())) errors.push(path);
   }
   for (let width of [320, 375, 390, 768, 1024, 1280, 1440]) {
@@ -83,7 +83,7 @@ try {
   await go("practice/reading");
   await p.getByLabel("Theme").selectOption("Dark");
   await p.getByLabel("Collapse sidebar").click();
-  await p.getByLabel("Save Cooling the city").click();
+  await p.getByLabel("Save Calling the City").click();
   await p.getByLabel("Expand sidebar").click();
   assert.equal(await p.locator("html").getAttribute("data-theme"), "dark");
   await p.getByText("Browse all drills").click();

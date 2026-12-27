@@ -8,6 +8,8 @@ const letter = (q: Question, i: number) =>
     ? ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii"][i]
     : String.fromCharCode(65 + i);
 export function Item({
+  excerpt,
+  audio,
   q,
   v,
   write,
@@ -16,6 +18,8 @@ export function Item({
   r,
   jump,
 }: {
+  excerpt?: string;
+  audio?: boolean;
   q: Question;
   v: string;
   write: (v: string) => void;
@@ -137,9 +141,9 @@ export function Item({
             )}
             <p>{r.why}</p>
             <button className="answerToggle" onClick={jump}>
-              Show paragraph {r.letter} →
+              Show {audio ? "transcript line" : "paragraph"} {r.letter} →
             </button>
-            <blockquote>{paragraphs[r.evidence]}</blockquote>
+            <blockquote>{excerpt || paragraphs[r.evidence]}</blockquote>
           </div>
         ) : q.limit ? (
           <>

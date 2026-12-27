@@ -11,10 +11,11 @@ import siteConfiguration from './.figma/make/site.json'
 // Vite config — https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   // .figma/make/deploy-preview passes `--mode development` for cached-preview builds.
+  const { sheets, ...totals } = publication()
   const emitSourcemaps = mode === 'development'
 
   return {
-    define: { __PRACTICE_TOTALS__: JSON.stringify(publication()) },
+    define: { __PRACTICE_TOTALS__: JSON.stringify(totals), __TOPIC_SHEETS__: JSON.stringify(sheets) },
     base: process.env.FIGMA_PUBLIC_URL ? `${process.env.FIGMA_PUBLIC_URL}/` : '/',
     build: {
       sourcemap: emitSourcemaps ? 'inline' : false,

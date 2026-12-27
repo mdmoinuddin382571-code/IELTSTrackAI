@@ -1,7 +1,6 @@
 import { useMemo, useEffect, useRef, useState } from "react";
 import { Check, NotebookPen, Trash2, X, Undo2, Minus, Plus } from "lucide-react";
-import { paragraphs, title } from "./paper";
-const text = paragraphs.join("\n");
+
 const palette = {
   Yellow: "#ffe585",
   Green: "#9de7bb",
@@ -13,20 +12,27 @@ const palette = {
 type Color = keyof typeof palette;
 type Span = { start: number; end: number };
 export type Mark = Span & { color: Color; note: string };
-const words = Array.from(text.matchAll(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu), (m) => ({
-  start: m.index,
-  end: m.index + m[0].length,
-}));
-const starts = [0, ...Array.from(text.matchAll(/\n/g), (m) => m.index + 1)];
 export default function Passage({
+  text,
+  title,
   marks,
   save,
   evidence,
 }: {
+  text: string;
+  title: string;
   marks: Mark[];
   evidence?: number;
   save: (marks: Mark[]) => void;
 }) {
+  const { words, starts } = useMemo(() => {
+    const words = Array.from(text.matchAll(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu), (m) => ({
+      start: m.index,
+      end: m.index + m[0].length,
+    }));
+    const starts = [0, ...Array.from(text.matchAll(/\n/g), (m) => m.index + 1)];
+    return { words, starts };
+  }, [text]);
   const [font, size] = useState(19),
     [history, record] = useState<Mark[][]>([]);
   const root = useRef<HTMLDivElement>(null),

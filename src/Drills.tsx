@@ -1,8 +1,9 @@
+import { topics as fullTopics } from "./topics/model";
 import { bank } from "./writingBank";
 import { useState } from "react";
 import { Bookmark, LayoutGrid, List } from "lucide-react";
 import { Link } from "react-router";
-import { cue, passages, writing } from "./data";
+import { cue, writing } from "./data";
 import { skills, slugs, icons } from "./Public";
 import { useStudent } from "./store";
 
@@ -69,11 +70,11 @@ export default function Drills({
   const [list, toggle] = useState(false);
   const [limit, show] = useState(24);
   const items = [
-    ...passages.map(([title], j) => ({
+    ...fullTopics.map(([, title], j) => ({
       title,
       skill: j < 3 ? 0 : 2,
       id: j % 3,
-      format: "3 questions · 5 min",
+      format: j < 3 ? "40 questions · 60 min" : "40 questions · 30 min",
     })),
     ...writing
       .map((title, id) => ({
@@ -102,6 +103,10 @@ export default function Drills({
     .map((x) => {
       const path = `practice/${slugs[x.skill]}/${x.id}`;
       const saved = `saved:${path}`;
+      const attempt =
+        x.skill === 0 || x.skill === 2
+          ? s[fullTopics[x.id + (x.skill === 2 ? 3 : 0)][0] + ":attempt"]
+          : null;
       const started =
         x.skill === 3
           ? s.speaking?.[0]?.startsWith(x.title + ".")
@@ -120,7 +125,15 @@ export default function Drills({
         ...x,
         path,
         saved,
-        status: started ? "In progress" : done ? "Completed" : "Not started",
+        status: attempt
+          ? attempt.result
+            ? "Completed"
+            : "In progress"
+          : started
+            ? "In progress"
+            : done
+              ? "Completed"
+              : "Not started",
       };
     })
     .filter(
@@ -132,7 +145,7 @@ export default function Drills({
     );
   return (
     <section className="drills">
-      <h3>{skill === 3 ? "Speaking cue cards" : "Short drills · not full tests"}</h3>
+      <h3>{skill === 3 ? "Speaking cue cards" : "Practice library"}</h3>
       {skill === 1 && (
         <div className="cueFilters">
           <select

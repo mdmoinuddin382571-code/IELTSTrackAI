@@ -1,3 +1,4 @@
+import { topics as fullTopics } from "./topics/model";
 import { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
@@ -124,24 +125,24 @@ const speaking: Group[] = Object.entries(speech)
     cat,
   ])
   .filter((g) => g[3].length);
-const short = (i: number): Group[] =>
-  passages
+const topicGroups = (i: number): Group[] =>
+  fullTopics
     .slice(i, i + 3)
-    .map(([title], j) => [
+    .map(([, title], j) => [
       i + j,
       title,
       [
         "See how shade changes temperatures on two city streets.",
-        "Discover how farmers turned wool into warmer classrooms.",
+        "Follow a wool cooperative from stage cushions to classroom insulation.",
         "Follow researchers tracking birds over Spain after dark.",
-        "Follow a conversation about booking a pottery class.",
-        "Listen for directions during a transport museum visit.",
-        "Pick out the details of a butterfly survey.",
+        "Book a pottery class, visit a studio and investigate ancient ceramics.",
+        "Explore vintage trams, visitor research and the conservation lab.",
+        "Join a butterfly count and test how easily observers miss a sighting.",
       ][i + j],
       [j],
       ["Cities", "Materials", "Nature", "Conversation", "Tour", "Research"][i + j],
     ]);
-const collections = [short(0), writing, short(3), speaking];
+const collections = [topicGroups(0), writing, topicGroups(3), speaking];
 const slug = (title: string) => title.toLowerCase().replaceAll(" ", "-");
 const format = (id: number) =>
   bank[id].task === 2
@@ -152,7 +153,13 @@ const format = (id: number) =>
 const levels = (m: number, ids: number[]) => [
   ...new Set(
     ids
-      .map((i) => (m === 3 ? difficulty(i) : m === 1 ? bank[i].level : ""))
+      .map((i) =>
+        m === 3
+          ? difficulty(i)
+          : m === 1
+            ? bank[i].level
+            : ["Foundation", "Intermediate", "Advanced"][i],
+      )
       .filter((x) => ["Beginner", "Intermediate", "Advanced", "Foundation"].includes(x)),
   ),
 ];
@@ -179,7 +186,7 @@ function Art({ image, m }: { image: number; m: number }) {
 function stats(m: number, ids: number[]) {
   if (m === 1) return [...new Set(ids.map(format))].join(" · ");
   if (m === 3) return `${ids.length} cue cards · Parts 1–3`;
-  return m === 0 ? "1 passage · 3 questions" : `Part ${[1, 2, 3][ids[0]]} style · 3 questions`;
+  return m === 2 ? "4 recordings · 40 questions" : "1 passage · 40 questions";
 }
 declare const __PRACTICE_TOTALS__: { reading: number; listening: number };
 function PracticeBank({ reading }: { reading: boolean }) {
@@ -205,6 +212,9 @@ function PracticeBank({ reading }: { reading: boolean }) {
   const recent = rows?.filter(
     (r) => r.order?.length === 1 && r.order[0] === "Listening" && r.practice,
   );
+  const extra = fullTopics
+    .slice(reading ? 0 : 3, reading ? 3 : 6)
+    .filter(([id]) => s[id + ":attempt"]?.result || s[id + ":history"]?.length).length;
   const done = reading
     ? !!(s.longRead1?.result || s.readingHistory?.length)
     : recent?.some((r) => r.finished);
@@ -225,7 +235,7 @@ function PracticeBank({ reading }: { reading: boolean }) {
           {reading ? "Single-passage practice" : "Listening practice"} · {total} complete{" "}
           {total === 1 ? "set" : "sets"}{" "}
           {done !== undefined
-            ? `· ${Number(done)} completed · ${total - Number(done)} remaining`
+            ? `· ${extra + Number(done)} completed · ${total - extra - Number(done)} remaining`
             : rows === null
               ? "· History unavailable"
               : "· Checking history"}
@@ -265,7 +275,9 @@ export default function Discovery({ module: m }: { module: number }) {
   const groups = collections[m],
     name = skills[m];
   const topic = route.get("topic"),
-    group = groups.find((g) => slug(g[1]) === topic);
+    group = groups.find(
+      (g) => slug(g[1]) === topic || ((m === 0 || m === 2) && slug(passages[g[0]][0]) === topic),
+    );
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [topic]);
@@ -298,9 +310,15 @@ export default function Discovery({ module: m }: { module: number }) {
               : r.title === passages[i + (m === 2 ? 3 : 0)][0],
         ),
     ).length;
+  const full = m === 0 || m === 2;
+  const state = (image: number) => s[fullTopics[image]?.[0] + ":attempt"];
+  const status = (image: number) =>
+    state(image)?.result ? "Completed" : state(image) ? "In progress" : "Available";
+  const progress = params.get("progress");
   const results = groups
     .filter(
       (g) =>
+        (!full || !progress || status(g[0]) === progress) &&
         (!cat || g[4] === cat) &&
         (!level || levels(m, g[3]).includes(level)) &&
         [
@@ -383,15 +401,9 @@ export default function Discovery({ module: m }: { module: number }) {
                             ? `${x.category} · ${x.level} · ${20 * x.task} min`
                             : m === 3
                               ? `${difficulty(i)} · 3 min`
-                              : stats(m, ids) + " · 5 min"}
+                              : stats(m, ids) + (m === 2 ? " · 30 min" : " · 60 min")}
                         </small>
-                        <h3>
-                          {m === 1
-                            ? x.title
-                            : m === 3
-                              ? "Describe " + cue[i]
-                              : title + " · Warm-up"}
-                        </h3>
+                        <h3>{m === 1 ? x.title : m === 3 ? "Describe " + cue[i] : title}</h3>
                         {m === 1 && (
                           <>
                             <p>{x.prompt.split("\n")[0]}</p>
@@ -440,9 +452,9 @@ export default function Discovery({ module: m }: { module: number }) {
           <p>
             {
               [
-                "Explore short passages and practise finding evidence.",
+                "Read one extended case study across three progressive parts.",
                 "Choose a topic to practise visual reports, letters and essays.",
-                "Build listening skills with short, replayable audio drills.",
+                "Follow four original recordings from everyday conversation to academic lecture.",
                 "Practise interviews, cue cards and discussions with the AI examiner.",
               ][m]
             }
@@ -453,8 +465,8 @@ export default function Discovery({ module: m }: { module: number }) {
       {(m === 0 || m === 2) && (
         <>
           <PracticeBank reading={m === 0} />
-          <h2 className="mt-6">Short drills</h2>
-          <p>Three questions each · Not included in complete sets.</p>
+          <h2 className="mt-6">Topic practice</h2>
+          <p>Original IELTS-style practice · 40 questions per topic.</p>
         </>
       )}
       <div className="topicFilters">
@@ -478,6 +490,14 @@ export default function Discovery({ module: m }: { module: number }) {
           "All categories",
         )}
         {!!allLevels.length && options("level", "Difficulty", level, allLevels, "All levels")}
+        {full &&
+          options(
+            "progress",
+            "Status",
+            progress || "",
+            ["Available", "In progress", "Completed"],
+            "All statuses",
+          )}
         {options(
           "sort",
           "Sort by",
@@ -528,15 +548,31 @@ export default function Discovery({ module: m }: { module: number }) {
                   <span>{levels(m, ids).join(" / ") || c}</span>
                 </div>
                 <h2>
-                  <Link to={url(title)}>{title}</Link>
+                  <Link to={full ? base + "/" + ids[0] : url(title)}>{title}</Link>
                 </h2>
                 <p>{desc}</p>
                 <small>{stats(m, ids)}</small>
+                {full && (
+                  <>
+                    <progress
+                      aria-label={title + " progress"}
+                      className="w-full mt-3"
+                      max={40}
+                      value={state(image)?.answers?.filter((a: string) => a.trim()).length || 0}
+                    />
+                    <small>
+                      {status(image)} ·{" "}
+                      {state(image)?.answers?.filter((a: string) => a.trim()).length || 0}/40
+                      answered
+                    </small>
+                  </>
+                )}
                 <div className="topicFoot">
                   <span>
                     {m === 0 || m === 2 ? (
                       <>
-                        <Clock3 size={16} />5 min
+                        <Clock3 size={16} />
+                        {m === 2 ? "30 min" : "60 min"}
                       </>
                     ) : (
                       <>
@@ -546,7 +582,14 @@ export default function Discovery({ module: m }: { module: number }) {
                     )}
                   </span>
                   <strong>
-                    Start exploring <ArrowRight size={16} />
+                    {full
+                      ? state(image)?.result
+                        ? "Review answers"
+                        : state(image)
+                          ? "Continue practice"
+                          : "Start practice"
+                      : "Start exploring"}{" "}
+                    <ArrowRight size={16} />
                   </strong>
                 </div>
               </div>

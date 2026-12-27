@@ -1,3 +1,4 @@
+import { topics, parseTopic } from "../src/topics/model";
 // Build-only: never send answer keys or transcripts to the discovery page.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -39,6 +40,50 @@ export function publication() {
     if (createHash("sha256").update(bytes).digest("hex") !== hash)
       errors.push(`Recording ${i + 1} does not match the approved file`);
   });
+  const recordings = new Set<string>();
+  const added = topics.map(([id], index) => {
+    const paper = parseTopic(index, readFileSync(`src/topics/${id}.txt`, "utf8"));
+    if (paper.audio) {
+      const manifest = JSON.parse(readFileSync(`src/topics/${id}.manifest.json`, "utf8"));
+      const times = JSON.parse(readFileSync(`src/topics/${id}.json`, "utf8"));
+      if (
+        times.length !== 40 ||
+        times.some(
+          (t: number, i: number) =>
+            !Number.isInteger(t) || (i % 10 === 0 ? t !== 0 : t <= times[i - 1]),
+        )
+      )
+        errors.push(id + " timing");
+      for (let j = 0; j < 4; j++) {
+        const data = readFileSync(`public/practice/${id}-${j}.mp3`);
+        const hash = createHash("sha256").update(data).digest("hex");
+        const script = paper.paragraphs
+          .slice(j * 10, j * 10 + 10)
+          .map((line) => line.replace("\n", "/"))
+          .join("\n");
+        if (
+          manifest[j]?.audio !== hash ||
+          manifest[j]?.script !== createHash("sha256").update(script).digest("hex")
+        )
+          errors.push(id + " stale recording " + j);
+        if (recordings.has(hash) || data.length < 300000) errors.push(id + " audio");
+        recordings.add(hash);
+      }
+    }
+    return paper;
+  });
   if (errors.length) throw Error(`Under Review: ${errors.join("; ")}`);
-  return { reading: library.length, listening: listening.length };
+  return {
+    sheets: added.map(({ id, title, questions, audio, paragraphs, parts, levels }) => ({
+      id,
+      title,
+      questions,
+      audio,
+      paragraphs: audio ? [] : paragraphs,
+      parts,
+      levels,
+    })),
+    reading: library.length + added.filter((x) => !x.audio).length,
+    listening: listening.length + added.filter((x) => x.audio).length,
+  };
 }
