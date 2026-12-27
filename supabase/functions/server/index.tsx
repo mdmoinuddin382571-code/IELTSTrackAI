@@ -103,8 +103,8 @@ app.get("/make-server-15330f1a/ready", async (c) => {
       "ielts_exams",
       "ielts_speaking_clips",
     ])
-      tables[table] = !(await db.from(table).select("*", { head: true, count: "exact" }).limit(1))
-        .error;
+      // A real GET: a HEAD request with an empty 404 body is read by the client as success.
+      tables[table] = !(await db.from(table).select("*").limit(1)).error;
     rateLimit = !(await db.rpc("ielts_allow", { k: "ready-probe", ceiling: 1000000, duration: 1 }))
       .error;
   }
@@ -122,7 +122,17 @@ app.get("/make-server-15330f1a/ready", async (c) => {
     secrets,
     tables,
     rateLimit,
-    migrations: Object.values(tables).every(Boolean) && rateLimit ? "applied" : "missing",
+    migrations:
+      Object.keys(tables).length && Object.values(tables).every(Boolean) && rateLimit
+        ? "applied"
+        : "missing",
+    next: !secrets.SUPABASE_SERVICE_ROLE_KEY
+      ? "Supabase service secrets are missing. Redeploy the function from Make settings."
+      : !rateLimit || !Object.values(tables).every(Boolean)
+        ? "Run supabase/setup.sql in the Supabase SQL editor."
+        : !secrets.OPENROUTER_API_KEY
+          ? "Accounts are ready. Add OPENROUTER_API_KEY for AI features."
+          : "Ready.",
   });
 });
 app.post("/make-server-15330f1a/account", async (c) => {

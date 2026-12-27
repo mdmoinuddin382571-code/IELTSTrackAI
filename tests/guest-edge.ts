@@ -29,8 +29,6 @@ globalThis.fetch = async (input, init) => {
     return Response.json([
       { id: "test", order: [active], results: [], start: 1, end: Date.now() + 60000 },
     ]);
-  if (init?.method === "HEAD")
-    return new Response(null, { status: 200, headers: { "content-range": "*/0" } });
   if (url.pathname.endsWith("/auth/v1/admin/users") && init?.method === "POST") {
     if (createStatus !== 200)
       return Response.json({ msg: "private detail" }, { status: createStatus });
@@ -48,7 +46,9 @@ globalThis.fetch = async (input, init) => {
     });
   }
   if (url.pathname.endsWith("/ielts_profiles") && init?.method === "GET")
-    return Response.json(usernameTaken ? [{ id: "someone" }] : []);
+    return missingSchema
+      ? Response.json({ code: "PGRST205", message: "private detail" }, { status: 404 })
+      : Response.json(usernameTaken ? [{ id: "someone" }] : []);
   if (url.pathname.endsWith("/ielts_sessions") && init?.method === "POST")
     return new Response(null, { status: 201 });
   if (url.pathname.endsWith("/ielts_sessions"))
@@ -93,6 +93,13 @@ globalThis.fetch = async (input, init) => {
     });
     return Response.json({ choices: [{ message: { content } }] });
   }
+  if (
+    init?.method === "GET" &&
+    /\/(ielts_exams|ielts_speaking_clips|ielts_limits|ielts_sessions)$/.test(url.pathname)
+  )
+    return missingSchema
+      ? Response.json({ code: "PGRST205", message: "private detail" }, { status: 404 })
+      : Response.json([]);
   unexpected.push(url.pathname);
   throw Error("Unexpected request");
 };
@@ -295,6 +302,15 @@ const notReady = await (
   await handle(new Request("https://fixture.invalid/make-server-15330f1a/ready"))
 ).json();
 assert.equal(notReady.accounts, false);
+missingSchema = true;
+const noSchema = await (
+  await handle(new Request("https://fixture.invalid/make-server-15330f1a/ready"))
+).json();
+assert.equal(noSchema.migrations, "missing");
+assert.equal(noSchema.accounts, false);
+assert.equal(noSchema.tables.ielts_profiles, false);
+assert.match(noSchema.next, /setup\.sql/);
+missingSchema = false;
 assert.equal(notReady.secrets.SUPABASE_ANON_KEY, false);
 Deno.env.set("SUPABASE_ANON_KEY", anon);
 const ready = await (
