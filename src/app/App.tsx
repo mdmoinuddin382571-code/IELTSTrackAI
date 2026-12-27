@@ -14,6 +14,7 @@ import { ChevronDown, PanelLeft, UserRound, Layers, PenLine, Mic, ListChecks } f
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Public, info, Logo, lessons, skills, slugs, icons } from "../Public";
 import { ExpiredSession, api, ctx, account, session, remember, day } from "../store";
+const LongRead = lazy(() => import("../reading/LongRead"));
 const Tutor = lazy(() => import("../Tutor"));
 const Student = lazy(() => import("../Student"));
 const Exam = lazy(() => import("../Exam"));
@@ -669,7 +670,9 @@ function Workspace({ path }: { path: string }) {
               <SavePrompt key={prompt} message={prompt} onClose={() => promptSave("")} />
             )}
             <Suspense fallback={<Loading />}>
-              {path === "mock-tests/session/exam" ? (
+              {path === "practice/reading/session/streets" ? (
+                <LongRead />
+              ) : path === "mock-tests/session/exam" ? (
                 <Exam key={search} />
               ) : page === "ai-tutor" ? (
                 <Tutor key={search} />

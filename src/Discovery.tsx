@@ -375,6 +375,22 @@ export default function Discovery({ module: m }: { module: number }) {
         </div>
         {exam}
       </div>
+      {m === 0 && (
+        <Link className="panel row flex-wrap" to="/practice/reading/session/streets">
+          <div>
+            <strong>Extended reading · The streets that store the sun</strong>
+            <p>One passage · 40 questions · 3 progressive parts</p>
+          </div>
+          <span className="btn">
+            {s.longRead1?.result
+              ? "View results"
+              : s.longRead1
+                ? "Resume practice"
+                : "Start reading"}{" "}
+            <ArrowRight size={16} />
+          </span>
+        </Link>
+      )}
       <div className="topicFilters">
         <label>
           Search topics
