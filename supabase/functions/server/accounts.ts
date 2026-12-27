@@ -1,15 +1,34 @@
-import { createClient, type User } from "jsr:@supabase/supabase-js@2.49.8";
-function required(name: string) {
-  const value = Deno.env.get(name);
-  if (!value) throw Error(`Missing ${name}`);
+import { createClient, type SupabaseClient, type User } from "jsr:@supabase/supabase-js@2.49.8";
+// Missing secrets must not stop the function from booting: a boot failure reaches the browser as an
+// opaque gateway 503. Resolve them on first use so the API can report SERVER_CONFIG instead.
+export class ConfigError extends Error {
+  constructor(public variable: string) {
+    super("Missing server configuration");
+  }
+}
+export function required(name: string) {
+  const value = Deno.env.get(name)?.trim();
+  if (!value) throw new ConfigError(name);
   return value;
 }
-const url = required("SUPABASE_URL");
 const options = {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 };
-export const db = createClient(url, required("SUPABASE_SERVICE_ROLE_KEY"), options);
-const auth = () => createClient(url, required("SUPABASE_ANON_KEY"), options).auth;
+// deno-lint-ignore no-explicit-any
+type Client = SupabaseClient<any, "public", any>;
+let service: Client | undefined;
+export const db = new Proxy({} as Client, {
+  get(_, key) {
+    service ??= createClient(
+      required("SUPABASE_URL"),
+      required("SUPABASE_SERVICE_ROLE_KEY"),
+      options,
+    );
+    return Reflect.get(service, key);
+  },
+});
+const auth = () =>
+  createClient(required("SUPABASE_URL"), required("SUPABASE_ANON_KEY"), options).auth;
 const alias = () => `${crypto.randomUUID()}@login.invalid`;
 const usernamePattern = /^[a-z0-9_]{3,24}$/;
 const field = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -21,6 +40,7 @@ export class Problem extends Error {
   constructor(
     message: string,
     public status = 400,
+    public code?: string,
   ) {
     super(message);
   }
@@ -132,6 +152,13 @@ export async function account(op: string, v: Record<string, unknown>, token: str
       password(v.password);
       requireValue(name && name.length <= 100, "Enter your full name.");
       email = alias();
+      const taken = await db
+        .from("ielts_profiles")
+        .select("id")
+        .eq("username", username)
+        .maybeSingle();
+      if (taken.error) throw taken.error;
+      requireValue(!taken.data, "That username is already taken. Choose another.", 409);
       const { error } = await db.auth.admin.createUser({
         email,
         password: v.password,
@@ -139,18 +166,40 @@ export async function account(op: string, v: Record<string, unknown>, token: str
         user_metadata: { name },
         app_metadata: { ielts_username: username },
       });
-      requireValue(
-        !error,
-        "Account could not be created. Try a different username or stronger password.",
-      );
+      if (error) {
+        // Status and code only: never log the submitted username, password or name.
+        console.warn(
+          "Registration rejected by Auth",
+          error.status,
+          (error as { code?: string }).code,
+        );
+        // A concurrent request can claim the username between the check and the insert.
+        const raced = await db
+          .from("ielts_profiles")
+          .select("id")
+          .eq("username", username)
+          .maybeSingle();
+        requireValue(!raced.data, "That username is already taken. Choose another.", 409);
+        if ((error.status ?? 500) >= 500)
+          throw new Problem(
+            "Registration is temporarily unavailable. Please try again shortly.",
+            503,
+            "REG_FAILED",
+          );
+        requireValue(false, "Account could not be created. Check your password and try again.");
+      }
     } else email = legacy ? username : await resolve(username);
     requireValue(
       typeof v.password === "string" && v.password.length > 0 && v.password.length <= 1024,
       "Enter your password.",
     );
-    const {
-      data: { session },
-    } = await client.signInWithPassword({ email: email || alias(), password: v.password });
+    const signIn = await client.signInWithPassword({
+      email: email || alias(),
+      password: v.password,
+    });
+    const session = signIn.data.session;
+    if (!session && op === "register")
+      console.warn("Sign-in after registration failed", signIn.error?.status);
     requireValue(
       session && session.user.email === email,
       op === "register" ? "Account created. Please sign in." : "Incorrect username or password.",

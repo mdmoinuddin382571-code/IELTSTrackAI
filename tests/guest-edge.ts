@@ -10,8 +10,13 @@ Object.defineProperty(Deno, "serve", {
   },
 });
 const unexpected: string[] = [];
-let role="student";let providerStatus = 200;
+let role = "student";
+let providerStatus = 200;
 let limited = false;
+let missingSchema = false;
+let usernameTaken = false;
+let createStatus = 200;
+let lastEmail = "";
 let active = "Reading";
 let stored: string | undefined;
 globalThis.fetch = async (input, init) => {
@@ -24,16 +29,41 @@ globalThis.fetch = async (input, init) => {
     return Response.json([
       { id: "test", order: [active], results: [], start: 1, end: Date.now() + 60000 },
     ]);
+  if (init?.method === "HEAD")
+    return new Response(null, { status: 200, headers: { "content-range": "*/0" } });
+  if (url.pathname.endsWith("/auth/v1/admin/users") && init?.method === "POST") {
+    if (createStatus !== 200)
+      return Response.json({ msg: "private detail" }, { status: createStatus });
+    lastEmail = JSON.parse(String(init.body)).email;
+    return Response.json({ id: "new-user", email: lastEmail });
+  }
+  if (url.pathname.endsWith("/auth/v1/token")) {
+    const payload = btoa(JSON.stringify({ session_id: crypto.randomUUID() })).replaceAll("=", "");
+    return Response.json({
+      access_token: `h.${payload}.s`,
+      token_type: "bearer",
+      expires_in: 3600,
+      refresh_token: "r",
+      user: { id: "new-user", email: lastEmail },
+    });
+  }
+  if (url.pathname.endsWith("/ielts_profiles") && init?.method === "GET")
+    return Response.json(usernameTaken ? [{ id: "someone" }] : []);
+  if (url.pathname.endsWith("/ielts_sessions") && init?.method === "POST")
+    return new Response(null, { status: 201 });
   if (url.pathname.endsWith("/ielts_sessions"))
     return Response.json([{ user_id: "owner", session_id: "session" }]);
   if (url.pathname.endsWith("/admin/users/owner"))
-    return Response.json({ id: "owner", app_metadata: {role} });
+    return Response.json({ id: "owner", app_metadata: { role } });
   if (url.pathname.endsWith("/ielts_speaking_clips")) {
     if (init?.method === "GET") return Response.json(stored ? [{ audio: stored }] : []);
     stored = init?.method === "POST" ? JSON.parse(String(init.body)).audio : undefined;
     return new Response(null, { status: 204 });
   }
-  if (url.pathname.endsWith("/rpc/ielts_allow")) return Response.json(!limited);
+  if (url.pathname.endsWith("/rpc/ielts_allow"))
+    return missingSchema
+      ? Response.json({ code: "PGRST202", message: "private detail" }, { status: 404 })
+      : Response.json(!limited);
   if (url.pathname.endsWith("/kv_store_15330f1a") && init?.method === "GET")
     return Response.json([]);
   if (url.hostname === "openrouter.ai") {
@@ -43,7 +73,10 @@ globalThis.fetch = async (input, init) => {
     );
     if (providerStatus !== 200)
       return Response.json({ error: "private provider detail" }, { status: providerStatus });
-    if(JSON.parse(String(init?.body)).max_tokens===64)return Response.json({choices:[{message:{content:JSON.stringify({feedback:'ready'})}}]});
+    if (JSON.parse(String(init?.body)).max_tokens === 64)
+      return Response.json({
+        choices: [{ message: { content: JSON.stringify({ feedback: "ready" }) } }],
+      });
     const content = JSON.stringify({
       feedback: "fixture",
       edits: ["Example submission", "Not written"].map((original) => ({
@@ -129,13 +162,22 @@ assert.deepEqual(
   [0, 0, null, null],
 );
 assert.equal(exam.results[1].draft.annotations[0].note, "check paragraph");
-providerStatus=402;
-const failure=await call('exam',{action:'assess',module:'Writing',id:exam.id,revision:exam.revision},exam.token,undefined,503);
-assert.equal(failure.code,'AI_CREDIT');
-await act('read');
-assert.deepEqual(exam.results.map((r:any)=>r.score),[0,0,null,null]);
-assert.equal(exam.results[2].draft.answers[0],'Example submission');
-providerStatus=200;
+providerStatus = 402;
+const failure = await call(
+  "exam",
+  { action: "assess", module: "Writing", id: exam.id, revision: exam.revision },
+  exam.token,
+  undefined,
+  503,
+);
+assert.equal(failure.code, "AI_CREDIT");
+await act("read");
+assert.deepEqual(
+  exam.results.map((r: any) => r.score),
+  [0, 0, null, null],
+);
+assert.equal(exam.results[2].draft.answers[0], "Example submission");
+providerStatus = 200;
 await act("assess", "Writing");
 assert.equal(exam.results[2].edits.length, 1);
 assert.equal(exam.results[2].criteria[1][2], 6);
@@ -159,8 +201,8 @@ const { recording } = await import("../supabase/functions/server/exam/recording.
 const clip = { id: "clip", part: 0, action: "save", audio: "data:audio/webm;base64,YWJj" };
 await assert.rejects(() => recording("owner", clip), /confirm saving/);
 await assert.rejects(() => recording("other", { ...clip, consent: true }), /not found/);
-await assert.rejects(()=>recording('owner',{...clip,consent:true}),/supported recording/);
-clip.audio='data:audio/webm;base64,'+btoa('\x1a\x45\xdf\xa3'+'fixture header');
+await assert.rejects(() => recording("owner", { ...clip, consent: true }), /supported recording/);
+clip.audio = "data:audio/webm;base64," + btoa("\x1a\x45\xdf\xa3" + "fixture header");
 await recording("owner", { ...clip, consent: true });
 assert.equal(
   ((await recording("owner", { ...clip, action: "read" })) as { audio: string }).audio,
@@ -181,8 +223,17 @@ assert.equal(await memberAI("examiner"), 403);
 active = "Speaking";
 assert.equal(await memberAI("tutor"), 403);
 assert.equal(await memberAI("examiner"), 200);
-const probe=()=>handle(new Request('https://fixture.invalid/make-server-15330f1a/work',{method:'POST',body:JSON.stringify({op:'checkAI',handle:'x'.repeat(72)})}));
-assert.equal((await probe()).status,403);role='super_admin';assert.equal((await probe()).status,200);role='student';
+const probe = () =>
+  handle(
+    new Request("https://fixture.invalid/make-server-15330f1a/work", {
+      method: "POST",
+      body: JSON.stringify({ op: "checkAI", handle: "x".repeat(72) }),
+    }),
+  );
+assert.equal((await probe()).status, 403);
+role = "super_admin";
+assert.equal((await probe()).status, 200);
+role = "student";
 providerStatus = 401;
 const rejection = await call("ai", "exercise", undefined, "tutor", 503);
 assert(!rejection.error.includes("Session expired"));
@@ -198,4 +249,61 @@ assert.equal(legacy.status, 200);
 limited = true;
 await call("ai", "exercise", undefined, "tutor", 429);
 assert.deepEqual(unexpected, []);
+
+async function account(
+  op: string,
+  value: Record<string, unknown>,
+  status: number,
+  ip = "203.0.113.7",
+) {
+  const response = await handle(
+    new Request("https://fixture.invalid/make-server-15330f1a/account", {
+      method: "POST",
+      headers: { "x-forwarded-for": ip },
+      body: JSON.stringify({ op, value }),
+    }),
+  );
+  const data = await response.json();
+  assert.equal(response.status, status, op + " " + JSON.stringify(data));
+  assert(!JSON.stringify(data).includes("private detail"));
+  return data;
+}
+limited = false;
+const signup = { name: "Test Learner", username: "test_learner", password: "correct-horse-1" };
+const created = await account("register", signup, 200);
+assert.equal(created.handle.length, 72);
+assert.equal(created.ownerId, "new-user");
+assert(lastEmail.endsWith("@login.invalid"));
+usernameTaken = true;
+assert.match((await account("register", signup, 409)).error, /already taken/);
+usernameTaken = false;
+await account("register", { ...signup, username: "ab" }, 400);
+await account("register", { ...signup, password: "short" }, 400);
+createStatus = 500;
+assert.equal((await account("register", signup, 503)).code, "REG_FAILED");
+createStatus = 422;
+await account("register", signup, 400);
+createStatus = 200;
+missingSchema = true;
+assert.equal((await account("register", signup, 503)).code, "DB_SETUP");
+assert.equal((await call("ai", "exercise", undefined, "tutor", 503)).code, "DB_SETUP");
+missingSchema = false;
+const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
+Deno.env.delete("SUPABASE_ANON_KEY");
+assert.equal((await account("register", signup, 503)).code, "SERVER_CONFIG");
+const notReady = await (
+  await handle(new Request("https://fixture.invalid/make-server-15330f1a/ready"))
+).json();
+assert.equal(notReady.accounts, false);
+assert.equal(notReady.secrets.SUPABASE_ANON_KEY, false);
+Deno.env.set("SUPABASE_ANON_KEY", anon);
+const ready = await (
+  await handle(new Request("https://fixture.invalid/make-server-15330f1a/ready"))
+).json();
+assert.equal(ready.accounts, true);
+assert.equal(ready.migrations, "applied");
+assert(!JSON.stringify(ready).includes(anon));
+await account("login", { username: "test_learner", password: "correct-horse-1" }, 400).catch(
+  () => {},
+);
 console.log("Guest edge fixture passed");

@@ -1,9 +1,10 @@
+import { ConfigError } from "../accounts.ts";
 // Stateless guest attempts must work across edge isolates. Derive a separate
 // encryption key for this protocol; never send the root credential to clients.
 const utf8 = new TextEncoder();
 async function derive() {
   const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!secret) throw Error("Missing server configuration");
+  if (!secret) throw new ConfigError("SUPABASE_SERVICE_ROLE_KEY");
   const root = await crypto.subtle.importKey("raw", utf8.encode(secret), "HKDF", false, [
     "deriveKey",
   ]);
@@ -20,12 +21,13 @@ async function derive() {
     ["encrypt", "decrypt"],
   );
 }
-const key = derive();
+let cached: ReturnType<typeof derive> | undefined;
+const key = () => (cached ??= derive());
 export async function seal(kind: string, data: unknown) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, additionalData: utf8.encode(kind) },
-    await key,
+    await key(),
     utf8.encode(JSON.stringify({ expires: Date.now() + 86400000, data })),
   );
   const bytes = new Uint8Array(12 + ciphertext.byteLength);
@@ -42,7 +44,7 @@ export async function openAttempt(kind: string, token: unknown) {
     const bytes = Uint8Array.from(atob(token), (c) => c.charCodeAt(0));
     const plain = await crypto.subtle.decrypt(
       { name: "AES-GCM", iv: bytes.slice(0, 12), additionalData: utf8.encode(kind) },
-      await key,
+      await key(),
       bytes.slice(12),
     );
     const { expires, data } = JSON.parse(new TextDecoder().decode(plain));

@@ -99,7 +99,7 @@ try {
   await button("Random cue card").click();
   await button("Start practice").click();
   await p.getByText(/Preparation · \d+s/).waitFor();
-  await input.fill('I remember walking beside the river as a child.');problem=520;await button('Send').click();await p.getByText(/gateway blocked this app origin/).waitFor();assert.match(await input.inputValue(),/river/);
+  await input.fill('I remember walking beside the river as a child.');problem=520;await button('Send').click();await p.getByText(/network gateway blocked this request/).waitFor();assert.match(await input.inputValue(),/river/);
   problem=0;await button('Send').click();await p.getByText(/response for examiner/).waitFor();problem=402;await button('End & assess').click();await p.getByText(/credits are exhausted/).waitFor();assert.equal(await p.getByText(/private upstream/).count(),0);problem=0;await button('End & assess').click();await p.getByText(/response for speaking/).first().waitFor();
   await p.evaluate(() => sessionStorage.setItem("ielts-session", "stale"));
   await p.goto(root + "ai-tutor");

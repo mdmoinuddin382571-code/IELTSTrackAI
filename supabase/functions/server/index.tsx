@@ -1,11 +1,11 @@
-import {configuredModel} from "./ai-config.ts";
-import {completion,assessment,ProviderError} from "./provider.ts";
+import { configuredModel } from "./ai-config.ts";
+import { completion, assessment, ProviderError } from "./provider.ts";
 import { recording } from "./exam/recording.ts";
 import { openAttempt, seal } from "./exam/envelope.ts";
 import { exam, guestExam, importAttempt } from "./exam/service.ts";
-import { Hono } from "npm:hono";
-import { cors } from "npm:hono/cors";
-import { logger } from "npm:hono/logger";
+import { Hono } from "npm:hono@5.0.6";
+import { cors } from "npm:hono@5.0.6/cors";
+import { logger } from "npm:hono@5.0.6/logger";
 import * as kv from "./storage.ts";
 const app = new Hono();
 
@@ -29,24 +29,36 @@ app.get("/make-server-15330f1a/health", (c) => {
   return c.json({ status: "ok" });
 });
 
-import { account, authenticate, db, limit, Problem, profile } from "./accounts.ts";
+import { account, authenticate, ConfigError, db, limit, Problem, profile } from "./accounts.ts";
 app.onError((e, c) => {
-  if(e instanceof ProviderError){
-    console.warn('Provider failure',e.code,e.status);
-    if(e.retryAfter)c.header('Retry-After',String(e.retryAfter));
-    return c.json({code:e.code,error:e.message,retryAfter:e.retryAfter},e.status as 503);
+  if (e instanceof ProviderError) {
+    console.warn("Provider failure", e.code, e.status);
+    if (e.retryAfter) c.header("Retry-After", String(e.retryAfter));
+    return c.json({ code: e.code, error: e.message, retryAfter: e.retryAfter }, e.status as 503);
   }
+  if (e instanceof ConfigError) {
+    // The variable name is safe to log; its value is never read here.
+    console.error("Server secret missing:", e.variable);
+    return c.json({ code: "SERVER_CONFIG", error: "The server configuration is incomplete." }, 503);
+  }
+  if (e instanceof SyntaxError)
+    return c.json({ error: "The request could not be read. Reload and try again." }, 400);
   if (e instanceof Problem)
     return c.json(
-      { error: e.message, code: e.status === 401 ? "ACCOUNT_EXPIRED" : undefined },
+      { error: e.message, code: e.code ?? (e.status === 401 ? "ACCOUNT_EXPIRED" : undefined) },
       e.status as 400,
     );
-  const code=String((e as {code?:unknown}).code??'');
-  if(['42P01','42883','PGRST202','PGRST205','42501'].includes(code)){
-    console.error('Database setup error',code);
-    return c.json({code:'DB_SETUP',error:'The learning database needs administrator attention.'},503);
+  // Hono wraps thrown plain objects (such as Supabase PostgREST errors) and keeps the original in cause.
+  const original = (e as { cause?: unknown }).cause ?? e;
+  const code = String((original as { code?: unknown })?.code ?? "");
+  if (["42P01", "42883", "PGRST202", "PGRST205", "42501"].includes(code)) {
+    console.error("Database setup error: apply supabase/migrations 002-004", code);
+    return c.json(
+      { code: "DB_SETUP", error: "The learning database needs administrator attention." },
+      503,
+    );
   }
-  console.error("Service failure", e.name);
+  console.error("Service failure", e.name, code);
   return c.json({ error: "Service unavailable. Please retry." }, 503);
 });
 const tests = [
@@ -72,6 +84,47 @@ const tests = [
     ["Which building is near the new lane?", "station"],
   ],
 ];
+// Booleans only. Lets an operator verify a deployment without exposing a secret or user data.
+app.get("/make-server-15330f1a/ready", async (c) => {
+  c.header("Cache-Control", "no-store");
+  const secrets = Object.fromEntries(
+    ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "OPENROUTER_API_KEY"].map(
+      (name) => [name, !!Deno.env.get(name)?.trim()],
+    ),
+  );
+  const tables: Record<string, boolean> = {};
+  let rateLimit = false;
+  if (secrets.SUPABASE_URL && secrets.SUPABASE_SERVICE_ROLE_KEY) {
+    for (const table of [
+      "kv_store_15330f1a",
+      "ielts_profiles",
+      "ielts_sessions",
+      "ielts_limits",
+      "ielts_exams",
+      "ielts_speaking_clips",
+    ])
+      tables[table] = !(await db.from(table).select("*", { head: true, count: "exact" }).limit(1))
+        .error;
+    rateLimit = !(await db.rpc("ielts_allow", { k: "ready-probe", ceiling: 1000000, duration: 1 }))
+      .error;
+  }
+  const accounts =
+    secrets.SUPABASE_URL &&
+    secrets.SUPABASE_ANON_KEY &&
+    secrets.SUPABASE_SERVICE_ROLE_KEY &&
+    rateLimit &&
+    !!tables.ielts_profiles &&
+    !!tables.ielts_sessions;
+  return c.json({
+    accounts,
+    ai: !!secrets.OPENROUTER_API_KEY,
+    exams: !!tables.ielts_exams && rateLimit,
+    secrets,
+    tables,
+    rateLimit,
+    migrations: Object.values(tables).every(Boolean) && rateLimit ? "applied" : "missing",
+  });
+});
 app.post("/make-server-15330f1a/account", async (c) => {
   const { op, value, handle } = await c.req.json<{
     op: string;
@@ -220,13 +273,20 @@ app.post("/make-server-15330f1a/work", async (c) => {
     await kv.set(key, value);
     return c.json({ ok: true });
   }
-  if (op==='checkAI') {
-    if(!superuser)throw new Problem('Administrator access required.',403);
-    await limit('provider-check:'+userId,5,3600);
-    const model=await configuredModel();
-    const answer=await completion(Deno.env.get('OPENROUTER_API_KEY'),model,'Return a JSON object with a feedback field set to ready.', 'Check response format.',64,true);
-    if(assessment(answer).feedback!=='ready')throw new ProviderError('AI_FORMAT',502);
-    return c.json({model,ok:true});
+  if (op === "checkAI") {
+    if (!superuser) throw new Problem("Administrator access required.", 403);
+    await limit("provider-check:" + userId, 5, 3600);
+    const model = await configuredModel();
+    const answer = await completion(
+      Deno.env.get("OPENROUTER_API_KEY"),
+      model,
+      "Return a JSON object with a feedback field set to ready.",
+      "Check response format.",
+      64,
+      true,
+    );
+    if (assessment(answer).feedback !== "ready") throw new ProviderError("AI_FORMAT", 502);
+    return c.json({ model, ok: true });
   }
   if (admin && op === "admin") {
     const students = await kv.getByPrefix("student:");
@@ -238,7 +298,8 @@ app.post("/make-server-15330f1a/work", async (c) => {
         ? (await kv.getByPrefix("audit:")).sort((a, b) => b.now - a.now).slice(0, 50)
         : [],
       attempts: students.reduce((n, d) => n + (Array.isArray(d.results) ? d.results.length : 0), 0),
-      model: await kv.get("model")||Deno.env.get("OPENROUTER_MODEL")?.trim()||"openai/gpt-4o-mini",
+      model:
+        (await kv.get("model")) || Deno.env.get("OPENROUTER_MODEL")?.trim() || "openai/gpt-4o-mini",
       lesson: await kv.get("lesson"),
     });
   }
@@ -368,11 +429,22 @@ app.post("/make-server-15330f1a/work", async (c) => {
         "Create an original short IELTS-style drill on the topic with the required source text, questions and separate explained answer key. Do not call it a full test.",
       plan: "Recommend a concise study schedule based on the supplied progress and available minutes.",
     };
-    const model=await configuredModel();
-    const text=await completion(api,model,prompts[id as keyof typeof prompts]+' Never claim official status or invent evidence.',value,1300,id==='schedule');
-    return c.json({text,model});
+    const model = await configuredModel();
+    const text = await completion(
+      api,
+      model,
+      prompts[id as keyof typeof prompts] + " Never claim official status or invent evidence.",
+      value,
+      1300,
+      id === "schedule",
+    );
+    return c.json({ text, model });
   }
-  if(op==="ai")return c.json({error:"Choose a supported AI task and enter up to 16,000 characters."},typeof value==="string"&&value.length>16000?413:400);
+  if (op === "ai")
+    return c.json(
+      { error: "Choose a supported AI task and enter up to 16,000 characters." },
+      typeof value === "string" && value.length > 16000 ? 413 : 400,
+    );
   return c.json({ error: "Action unavailable or not permitted." }, 403);
 });
 Deno.serve(app.fetch);
