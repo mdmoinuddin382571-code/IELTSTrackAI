@@ -13,7 +13,9 @@ export default function ExamLobby() {
     nav = useNavigate();
   const [academic, A] = useState(s.type !== "General Training"),
     [module, M] = useState(new URLSearchParams(location.search).get("module") || "Full"),
-    [practice, P] = useState(false),
+    [practice, P] = useState(
+      module === "Listening" && new URLSearchParams(location.search).get("mode") === "practice",
+    ),
     [busy, B] = useState(false),
     [msg, E] = useState(""),
     [list, L] = useState<any[]>(),
@@ -90,7 +92,7 @@ export default function ExamLobby() {
         </div>
         <p>
           {practice
-            ? "Untimed. Check answers as you learn and replay audio."
+            ? "Untimed. Replay audio and review solutions after submission."
             : "Time continues if you leave. Only saved responses count at expiry. Audio plays once per track. No answers until the end."}
         </p>
         {sound && (

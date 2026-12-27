@@ -1,3 +1,4 @@
+import InlineAnswer from "./InlineAnswer";
 import Discovery from "./Discovery";
 import AudioBar from "./AudioBar";
 import WritingStudio from "./WritingStudio";
@@ -142,19 +143,20 @@ export default function Practice({ path }: { path: string }) {
             <section>
               Write ONE WORD from the passage.
               <p>
-                {index + 1}. {mock.questions[index]}
+                {index + 1}.{" "}
+                <InlineAnswer
+                  id={`mini-${index + 1}`}
+                  label="Answer"
+                  prompt={mock.questions[index]}
+                  value={mock.answers[index] || ""}
+                  write={(value) => {
+                    const a = [...mock.answers];
+                    a[index] = value;
+                    M({ ...mock, answers: a });
+                    action("answer", a);
+                  }}
+                />
               </p>
-              <input
-                aria-label="Answer"
-                maxLength={100}
-                value={mock.answers[index]}
-                onChange={(e) => {
-                  const a = [...mock.answers];
-                  a[index] = e.target.value;
-                  M({ ...mock, answers: a });
-                  action("answer", a);
-                }}
-              />
               <button
                 onClick={() =>
                   F(flag.includes(index) ? flag.filter((x) => x !== index) : [...flag, index])
@@ -500,10 +502,7 @@ export default function Practice({ path }: { path: string }) {
             <>
               <p>Listening warm-up · Synthetic narration</p>
               <AudioBar src={"/topics/" + n + ".mp3"} />
-              <details>
-                <summary>Review transcript</summary>
-                <p>{text}</p>
-              </details>
+              <p>Review the transcript after submission.</p>
             </>
           ) : (
             <p className="whitespace-pre-line">{text}</p>
@@ -527,23 +526,28 @@ export default function Practice({ path }: { path: string }) {
           </button>
         </section>
         <section>
-          Use ONE WORD from the material.
-          {questions.map((q, j) => {
-            const Field = "input";
-            return (
-              <label key={q}>
-                {q}
-                <Field
-                  value={answers[j] || ""}
-                  onChange={(e) => {
-                    const a = [...answers];
-                    a[j] = e.target.value;
-                    save({ [key]: a, resume: path });
-                  }}
-                />
-              </label>
-            );
-          })}
+          <h3>{listen ? "Complete the notes below." : "Complete the sentences below."}</h3>
+          <p>
+            {listen
+              ? "Write ONE WORD ONLY for each answer."
+              : "Choose ONE WORD ONLY from the passage for each answer."}
+          </p>
+          {questions.map((q, j) => (
+            <p key={j}>
+              {j + 1}.{" "}
+              <InlineAnswer
+                id={`drill-${i}-${n}-${j + 1}`}
+                prompt={q}
+                label={`Answer ${j + 1}`}
+                value={answers[j] || ""}
+                write={(v) => {
+                  const a = [...answers];
+                  a[j] = v;
+                  save({ [key]: a, resume: path });
+                }}
+              />
+            </p>
+          ))}
           <button disabled={busy} className="btn" onClick={() => submit()}>
             Submit
           </button>

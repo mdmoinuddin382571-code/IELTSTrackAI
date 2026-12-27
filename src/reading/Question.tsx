@@ -1,3 +1,4 @@
+import InlineAnswer from "../InlineAnswer";
 import { useState } from "react";
 import { Flag } from "lucide-react";
 import { complete, paragraphs, type Question } from "./paper";
@@ -30,25 +31,16 @@ export function Item({
     flow = q.kind === "Flow-chart completion",
     table = q.kind === "Table completion";
   const [mine, flip] = useState(false);
-  const input = (
-    <input
-      aria-label={`Question ${q.number}: ${q.prompt}`}
-      autoComplete="off"
-      maxLength={100}
+  const inline = (prompt: string) => (
+    <InlineAnswer
+      id={q.id}
+      label={`Question ${q.number}: ${q.prompt}`}
+      prompt={prompt}
       value={v}
-      onChange={(e) => write(e.target.value)}
+      write={write}
+      options={q.options}
     />
   );
-  const inline = (prompt: string) => {
-    const [before, after] = prompt.split("___");
-    return (
-      <>
-        {before}
-        {input}
-        {after}
-      </>
-    );
-  };
   return (
     <div tabIndex={-1} id={"readQ" + i} data-q={i}>
       {q.first && (
@@ -118,7 +110,7 @@ export function Item({
         <div>
           <b id={"label" + i}>
             {q.number}.{" "}
-            {r || !q.limit || !q.prompt.includes("___")
+            {r || !q.prompt.includes("___")
               ? q.prompt
               : !table
                 ? inline(q.prompt)
@@ -169,7 +161,7 @@ export function Item({
                 </tbody>
               </table>
             ) : !q.prompt.includes("___") ? (
-              input
+              inline("")
             ) : null}
             {v.trim() && !complete(i, v, q) && (
               <small role="alert">
@@ -180,7 +172,7 @@ export function Item({
               </small>
             )}
           </>
-        ) : matching || q.kind === "Summary completion" ? (
+        ) : q.prompt.includes("___") ? null : matching ? (
           <select aria-labelledby={"label" + i} value={v} onChange={(e) => write(e.target.value)}>
             <option value="">Select a match</option>
             {q.options.map((o, j) => (

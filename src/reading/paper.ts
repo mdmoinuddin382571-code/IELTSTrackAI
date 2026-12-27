@@ -216,6 +216,11 @@ export function compile(id: string, groups: Group[]) {
 }
 export const legacy = compile("streets-v1", original);
 export const groups = structuredClone(original);
+groups[1].prompts = [
+  "Short ___ grew beneath the airport instruments.",
+  "White ___ kept direct sunlight off the street sensors.",
+  "Volunteers used infrared ___ to take surface readings.",
+];
 groups[0].instruction = `Do the following statements agree with the information given in the reading passage?
 TRUE — the statement agrees with the information.
 FALSE — the statement contradicts the information.

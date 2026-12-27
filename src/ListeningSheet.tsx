@@ -1,4 +1,4 @@
-import { useState } from "react";
+import InlineAnswer from "./InlineAnswer";
 import { Flag, ArrowDown } from "lucide-react";
 import type { Draft } from "../supabase/functions/server/exam/engine";
 import type { Item } from "../supabase/functions/server/exam/bank";
@@ -8,36 +8,45 @@ type Question = Omit<Item, "keys" | "ref"> & {
   evidence?: string;
   explanation?: string;
 };
-const groups: [number, string][] = [
-  [1, "Course enquiry"],
-  [3, "Riverside Outdoor Centre · Booking form"],
-  [8, "Arrival and payment"],
-  [11, "Volunteer induction"],
-  [14, "Entrance plan and site map"],
-  [18, "Volunteer teams"],
-  [21, "Selecting the route"],
-  [25, "Research methods"],
-  [27, "Pilot study"],
-  [29, "Who will do each task?"],
-  [31, "Identifying ancient plants"],
-  [34, "Lake-bed sampler"],
-  [36, "Processing the sample"],
-  [38, "Interpreting the findings"],
+const groups: [number, string, string][] = [
+  [1, "Course enquiry", "Complete the form."],
+  [2, "Course choice", "Choose the correct letter, A, B or C."],
+  [3, "Riverside Outdoor Centre · Booking form", "Complete the form."],
+  [8, "Parking", "Answer the question."],
+  [9, "Equipment", "Complete the sentence."],
+  [10, "Payment", "Complete the form."],
+  [11, "Volunteer induction", "Choose the correct letter, A, B or C."],
+  [12, "Checking in", "Complete the sentence using one word from the list."],
+  [13, "Route closures", "Choose the correct letter, A, B or C."],
+  [14, "Entrance plan and site map", "Label A–D. Choose a place from the list for each location."],
+  [18, "Volunteer teams", "Match each description to a team."],
+  [21, "Selecting the route", "Choose the correct letter, A, B or C."],
+  [22, "Research question", "Complete the sentence."],
+  [23, "Route selection", "Complete the summary."],
+  [25, "Equipment", "Complete the note."],
+  [26, "Research methods", "Choose TWO letters, A–E."],
+  [27, "Pilot study", "Complete the table."],
+  [29, "Who will do each task?", "Match each task to a person or choose Both."],
+  [31, "Identifying ancient plants", "Complete the note."],
+  [32, "Equipment", "Answer the question."],
+  [33, "Soil conditions", "Complete the note."],
+  [34, "Lake-bed sampler", "Label the diagram."],
+  [36, "Processing the sample", "Complete the flow chart."],
+  [38, "Interpreting the findings", "Choose the correct letter, A, B or C."],
+  [39, "Dating", "Answer the question."],
+  [40, "Land use", "Complete the note."],
 ];
 export default function ListeningSheet({
   section,
   draft,
   change,
   locked,
-  practice,
 }: {
   section: { title: string; text: string; items: Question[] };
   draft: Draft;
   change: (p: Partial<Draft>) => void;
   locked: boolean;
-  practice: boolean;
 }) {
-  const [checked, check] = useState<number[]>([]);
   const first = section.items[0].number;
   function focus(i: number) {
     return { at: i, visited: draft.visited.includes(i) ? draft.visited : [...draft.visited, i] };
@@ -49,10 +58,9 @@ export default function ListeningSheet({
       selected = answer ? answer.split("|") : [];
     const label = `Answer ${q.number}`;
     function write(v: string) {
-      check(checked.filter((n) => n !== i));
       change({ ...focus(i), answers: draft.answers.map((a, j) => (j === i ? v : a)) });
     }
-    const [before, after] = q.prompt.split("___");
+
     const choices = ["Choose two", "Multiple choice"].includes(q.kind);
     return (
       <div
@@ -81,7 +89,7 @@ export default function ListeningSheet({
           {choices ? (
             <fieldset>
               <legend>{q.prompt}</legend>
-              {q.count > 1 && <strong>Choose TWO letters, A–E.</strong>}
+
               {q.options.map((o, j) => (
                 <label key={o}>
                   <input
@@ -106,39 +114,17 @@ export default function ListeningSheet({
               ))}
             </fieldset>
           ) : (
-            <label>
-              {before}{" "}
-              {q.options.length ? (
-                <select aria-label={label} value={answer} onChange={(e) => write(e.target.value)}>
-                  <option value="">Choose…</option>
-                  {q.options.map((o) => (
-                    <option key={o}>{o}</option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-label={label}
-                  value={answer}
-                  maxLength={120}
-                  onChange={(e) => write(e.target.value)}
-                />
-              )}{" "}
-              {after}
-            </label>
+            <InlineAnswer
+              id={`river-listening-${q.number}`}
+              prompt={q.prompt}
+              value={answer}
+              label={label}
+              write={write}
+              options={q.options}
+            />
           )}
-          {practice && selected.length === q.count && answer.trim() && (
-            <button className="checkItem" onClick={() => check([...checked, i])}>
-              Check answer
-            </button>
-          )}
-          {checked.includes(i) && (
-            <div className="answerNote">
-              Accepted: {q.keys?.join(q.count > 1 ? " + " : " / ")}
-              <p>{q.explanation}</p>
-              <p>{q.evidence}</p>
-            </div>
+          {!q.options.length && answer.trim().split(/\s+/).length > 2 && (
+            <small role="alert">Use no more than two words.</small>
           )}
         </div>
       </div>
@@ -149,11 +135,7 @@ export default function ListeningSheet({
       <h2>
         Part {Math.ceil(first / 10)} · {section.title}
       </h2>
-      <p>
-        Use no more than two words and/or a number for written answers. Choose one option unless
-        instructed otherwise.
-      </p>
-      {groups.map(([n, title], j) => {
+      {groups.map(([n, title, instruction], j) => {
         if (n < first || n >= first + 10) return null;
         const items = section.items.filter(
           (q) => q.number >= n && q.number < (groups[j + 1]?.[0] ?? 41),
@@ -163,10 +145,16 @@ export default function ListeningSheet({
           <section className="listenGroup" key={n}>
             <h3>
               <span>
-                {n}–{items.at(-1)?.number}
+                {n}
+                {items.length > 1 ? `–${items.at(-1)?.number}` : ""}
               </span>
               {title}
             </h3>
+            <p>
+              {instruction}
+              {!items[0].options.length &&
+                " Write NO MORE THAN TWO WORDS OR A NUMBER for each answer."}
+            </p>
             {n === 14 ? (
               <div className="farmPlan">
                 <span>North ↑</span>
@@ -238,17 +226,6 @@ export default function ListeningSheet({
           </section>
         );
       })}
-      {practice &&
-        section.items.every(
-          (q) =>
-            draft.answers[q.number - 1].trim() &&
-            draft.answers[q.number - 1].split("|").length === q.count,
-        ) && (
-          <details>
-            <summary>Read part transcript</summary>
-            <p className="whitespace-pre-wrap">{section.text}</p>
-          </details>
-        )}
     </fieldset>
   );
 }

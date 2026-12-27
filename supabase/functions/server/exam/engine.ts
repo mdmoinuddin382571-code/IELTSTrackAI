@@ -1,3 +1,4 @@
+import { validSlots } from "./gaps.ts";
 import { reason } from "./reasons.ts";
 import {
   academic,
@@ -51,6 +52,7 @@ export function validate(m: Module, parts: Section[]) {
       seen.add(norm(q.prompt));
       if (target < 4) continue;
       if (
+        !validSlots(q.kind, q.prompt) ||
         !Number.isInteger(q.count) ||
         q.options.some((o) => !o.trim() || o.includes("|")) ||
         (q.options.length > 0 && q.options.length <= q.count) ||
@@ -294,7 +296,7 @@ export function view(e: Exam, now: number) {
     now,
     played: e.played,
     draft: e.start ? e.draft : null,
-    parts: e.start ? paper(m, e.academic, e.practice, e.edition ?? 1) : [],
+    parts: e.start ? paper(m, e.academic, false, e.edition ?? 1) : [],
     results: e.results.map((r) =>
       m
         ? { module: r.module }

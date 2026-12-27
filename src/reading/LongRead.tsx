@@ -249,7 +249,7 @@ export default function LongRead() {
         <Passage
           key={archive + ":" + (current.finished || 0)}
           marks={marks}
-          evidence={!review ? result?.[at]?.evidence : undefined}
+          evidence={result?.[at]?.evidence}
           save={(marks) =>
             archive < 0
               ? patch({ marks })

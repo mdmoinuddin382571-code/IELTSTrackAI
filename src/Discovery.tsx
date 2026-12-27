@@ -15,7 +15,7 @@ import { Visual } from "./WritingStudio";
 import { passages, cue } from "./data";
 import { icons, skills, slugs } from "./Public";
 import { category, difficulty } from "./Drills";
-import { useStudent } from "./store";
+import { api, useStudent } from "./store";
 import "./discovery.css";
 
 type Group = [number, string, string, number[], string];
@@ -180,6 +180,81 @@ function stats(m: number, ids: number[]) {
   if (m === 1) return [...new Set(ids.map(format))].join(" · ");
   if (m === 3) return `${ids.length} cue cards · Parts 1–3`;
   return m === 0 ? "1 passage · 3 questions" : `Part ${[1, 2, 3][ids[0]]} style · 3 questions`;
+}
+declare const __PRACTICE_TOTALS__: { reading: number; listening: number };
+function PracticeBank({ reading }: { reading: boolean }) {
+  const total = reading ? __PRACTICE_TOTALS__.reading : __PRACTICE_TOTALS__.listening;
+  const { s } = useStudent();
+  const [rows, setRows] = useState<
+    { order: string[]; practice: boolean; finished: boolean; id: string }[] | null
+  >();
+  useEffect(() => {
+    if (reading) return;
+    let live = true;
+    api("exam", { action: "list" })
+      .then(({ list }) => {
+        if (live) setRows(list);
+      })
+      .catch(() => {
+        if (live) setRows(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [reading]);
+  const recent = rows?.filter(
+    (r) => r.order?.length === 1 && r.order[0] === "Listening" && r.practice,
+  );
+  const done = reading
+    ? !!(s.longRead1?.result || s.readingHistory?.length)
+    : recent?.some((r) => r.finished);
+  const active = reading ? s.longRead1 && !s.longRead1.result : recent?.find((r) => !r.finished);
+  return (
+    <Link
+      className="panel row flex-wrap"
+      to={
+        reading
+          ? "/practice/reading/session/streets"
+          : active
+            ? "/mock-tests/session/exam?id=" + encodeURIComponent(active.id)
+            : "/mock-tests?module=Listening&mode=practice"
+      }
+    >
+      <div>
+        <small>
+          {reading ? "Single-passage practice" : "Listening practice"} · {total} complete{" "}
+          {total === 1 ? "set" : "sets"}{" "}
+          {done !== undefined
+            ? `· ${Number(done)} completed · ${total - Number(done)} remaining`
+            : rows === null
+              ? "· History unavailable"
+              : "· Checking history"}
+        </small>
+        <h3>
+          {reading
+            ? "Extended reading · The streets that store the sun"
+            : "River · Riverside to ancient forests"}
+        </h3>
+        <p>
+          {reading
+            ? "One passage · 40 questions · 3 progressive parts · Easy to hard"
+            : "40 questions · 4 parts of 10 · 4 recordings checked before start"}
+        </p>
+        <strong>{active ? "In progress" : done ? "Completed" : "Available"}</strong>
+        {!reading && " · Based on recent attempts"}
+      </div>
+      <span className="btn">
+        {active
+          ? "Resume practice"
+          : reading
+            ? s.longRead1?.result
+              ? "View results"
+              : "Start reading"
+            : "Open listening"}{" "}
+        <ArrowRight size={16} />
+      </span>
+    </Link>
+  );
 }
 export default function Discovery({ module: m }: { module: number }) {
   const { s, save } = useStudent();
@@ -375,21 +450,12 @@ export default function Discovery({ module: m }: { module: number }) {
         </div>
         {exam}
       </div>
-      {m === 0 && (
-        <Link className="panel row flex-wrap" to="/practice/reading/session/streets">
-          <div>
-            <strong>Extended reading · The streets that store the sun</strong>
-            <p>One passage · 40 questions · 3 progressive parts</p>
-          </div>
-          <span className="btn">
-            {s.longRead1?.result
-              ? "View results"
-              : s.longRead1
-                ? "Resume practice"
-                : "Start reading"}{" "}
-            <ArrowRight size={16} />
-          </span>
-        </Link>
+      {(m === 0 || m === 2) && (
+        <>
+          <PracticeBank reading={m === 0} />
+          <h2 className="mt-6">Short drills</h2>
+          <p>Three questions each · Not included in complete sets.</p>
+        </>
       )}
       <div className="topicFilters">
         <label>

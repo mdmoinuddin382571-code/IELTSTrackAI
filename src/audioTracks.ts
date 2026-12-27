@@ -1,5 +1,5 @@
 // Verify the published River recordings before the server starts the exam clock.
-const hashes = [
+export const hashes = [
   "fd5679e55df12d824fa70a718b3204d9c0841b614376ab3431e997c34e276d3f",
   "794a23233d4de5057fb54aa1848f65b85b3cd47f00a5512237bc47e28f640553",
   "c74df3d8afd4ae05020a190b16c755db71c8ec716fd4b9ad190e22bfefa9936d",

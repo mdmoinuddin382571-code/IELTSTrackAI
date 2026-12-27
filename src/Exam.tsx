@@ -1,3 +1,4 @@
+import InlineAnswer from "./InlineAnswer";
 import ReadingAid from "./ReadingAid";
 import { useStudent } from "./store";
 import ReadingDesk from "./ReadingDesk";
@@ -84,17 +85,28 @@ function Answer({
     );
   if (!q.options.length)
     return (
-      <label>
-        Use no more than two words or a number.
-        <input
-          aria-label="Answer"
-          autoComplete="off"
-          spellCheck={false}
-          maxLength={120}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      </label>
+      <>
+        <p>
+          {q.kind === "Short answer"
+            ? "Answer the question."
+            : "Complete the " +
+              q.kind.replace(/ completion| labelling/, "").toLowerCase() +
+              "."}{" "}
+          Choose NO MORE THAN TWO WORDS OR A NUMBER from the passage.
+        </p>
+        <ReadingAid kind={q.kind}>
+          <InlineAnswer
+            id={`river-reading-${q.number}`}
+            label="Answer"
+            prompt={q.prompt}
+            value={value}
+            write={onChange}
+          />
+        </ReadingAid>
+        {value.trim().split(/\s+/).length > 2 && (
+          <small role="alert">Use no more than two words.</small>
+        )}
+      </>
     );
   if (q.kind.startsWith("Matching"))
     return (
@@ -242,6 +254,7 @@ function Report({
   assess: (m: string) => void;
   busy: boolean;
 }) {
+  const [filters, setFilters] = useState<Record<string, string>>({});
   return (
     <div className="examReport">
       {!session() && <SavePrompt result />}
@@ -352,6 +365,19 @@ function Report({
                 </p>
               </details>
             ))}
+            {r.score != null && (
+              <label>
+                Review {r.module} answers
+                <select
+                  value={filters[r.module] || "All"}
+                  onChange={(e) => setFilters({ ...filters, [r.module]: e.target.value })}
+                >
+                  {["All", "Correct", "Incorrect", "Unanswered"].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             {r.parts.map((p, partIndex) => (
               <details key={p.title}>
                 <summary>
@@ -391,6 +417,13 @@ function Report({
                   ))}
                 {p.items.map((q) => {
                   const i = q.number - 1;
+                  const status = !r.draft.answers[i]?.trim()
+                    ? "Unanswered"
+                    : r.correct[i]
+                      ? "Correct"
+                      : "Incorrect";
+                  const filter = filters[r.module];
+                  if (filter && filter !== "All" && filter !== status) return null;
                   return (
                     <div key={i}>
                       <strong>
@@ -404,8 +437,7 @@ function Report({
                       {r.module === "Speaking" && <Clip id={data.id} part={i} />}
                       {r.score != null && (
                         <div className="answerNote">
-                          {r.correct[i] ? "Correct" : "Review"} ·{" "}
-                          {q.keys.join(q.count > 1 ? " + " : " / ")}
+                          {status} · Correct answer: {q.keys.join(q.count > 1 ? " + " : " / ")}
                           <p>{q.explanation}</p>
                           <blockquote>{q.evidence}</blockquote>
                           {!r.correct[i] && (
@@ -440,8 +472,7 @@ export default function Exam() {
     [time, T] = useState(0),
     [review, R] = useState(false),
     [source, H] = useState(false),
-    [width, W] = useState(50),
-    [checked, C] = useState(false);
+    [width, W] = useState(50);
   const live = useRef(true),
     latest = useRef<Session | undefined>(undefined),
     local = useRef<Draft | undefined>(undefined),
@@ -509,7 +540,7 @@ export default function Exam() {
         local.current = d;
         F(d);
         R(false);
-        C(false);
+
         H(false);
         auto.current = false;
         if (!dirty.current) backup.removeItem(cache);
@@ -608,7 +639,7 @@ export default function Exam() {
   const listening = m === "Listening";
   const go = (i: number) => {
     if (locked) return;
-    C(false);
+
     R(false);
     H(false);
     if (listening) {
@@ -621,7 +652,6 @@ export default function Exam() {
   };
   const write = (value: string) => {
     if (!locked) {
-      C(false);
       change({ answers: draft.answers.map((a, i) => (i === at ? value : a)) });
     }
   };
@@ -734,7 +764,6 @@ export default function Exam() {
             section={section}
             draft={draft}
             change={change}
-            practice={practice}
             locked={locked}
           />
         ) : (
@@ -835,8 +864,7 @@ export default function Exam() {
                     <Flag size={16} /> {flagged ? "Flagged" : "Flag"}
                   </button>
                 </div>
-                {m === "Reading" && <ReadingAid kind={q.kind} />}
-                <h3>{q.prompt}</h3>
+                {(q.options.length > 0 || q.kind === "Response") && <h3>{q.prompt}</h3>}
                 {speaking && (
                   <Recorder
                     id={id}
@@ -855,19 +883,7 @@ export default function Exam() {
                   <button disabled={!answer || locked} onClick={() => write("")}>
                     Clear answer
                   </button>
-                  {practice && items.length === 40 && (
-                    <button disabled={missing.includes(at)} onClick={() => C(true)}>
-                      Check answer
-                    </button>
-                  )}
                 </div>
-                {checked && (
-                  <div className="answerNote">
-                    Accepted: {q.keys.join(q.count > 1 ? " + " : " / ")}
-                    <p>{q.explanation}</p>
-                    <p>{q.evidence}</p>
-                  </div>
-                )}
               </section>
             </div>
           </>

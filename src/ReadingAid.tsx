@@ -1,4 +1,10 @@
-export default function ReadingAid({ kind }: { kind: string }) {
+export default function ReadingAid({
+  kind,
+  children,
+}: {
+  kind: string;
+  children: React.ReactNode;
+}) {
   switch (kind) {
     case "Diagram labelling":
       return (
@@ -19,11 +25,12 @@ export default function ReadingAid({ kind }: { kind: string }) {
                 Clay wall
               </text>
               <text x="232" y="140">
-                8. ___
+                8
               </text>
             </g>
             <path d="M151 20H219M197 86H230M199 135H230" stroke="currentColor" />
           </svg>
+          {children}
         </div>
       );
     case "Flow-chart completion":
@@ -33,7 +40,7 @@ export default function ReadingAid({ kind }: { kind: string }) {
           <br />↓<br />
           Assign jars and equal amounts of sand and water
           <br />↓<br />
-          Monitor the roots with electronic <b>9. ___</b>
+          {children}
           <br />↓<br />
           Compare dry and rainy conditions
         </div>
@@ -47,35 +54,15 @@ export default function ReadingAid({ kind }: { kind: string }) {
               <th>Evidence</th>
             </tr>
             <tr>
-              <td>Records</td>
-              <td>
-                Code key inside a training <b>21. ___</b>
-              </td>
-            </tr>
-            <tr>
-              <td>Vessels</td>
-              <td>
-                New engine near the <b>22. ___</b>
-              </td>
-            </tr>
-            <tr>
-              <td>Channel</td>
-              <td>
-                Flow altered by wooden <b>23. ___</b>
-              </td>
+              <td>Ferry records</td>
+              <td>{children}</td>
             </tr>
           </tbody>
         </table>
       );
     case "Summary completion":
-      return (
-        <div className="readingAid">
-          Discussion sometimes improved accuracy. The kitchen group correctly identified the red
-          item as a <b>34. ___</b> rather than a kettle. In a separate study, people who discussed
-          their walk remembered more <b>35. ___</b> a week later.
-        </div>
-      );
+      return <div className="readingAid">Discussion sometimes improved accuracy. {children}</div>;
     default:
-      return null;
+      return <>{children}</>;
   }
 }

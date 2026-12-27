@@ -1,0 +1,25 @@
+.gapSentence {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  line-height: 2.15;
+}
+.gapSentence :is(input, select).ieltsGap {
+  display: inline-block;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+  padding: 5px 8px;
+  margin: 3px 0;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  border-bottom: 2px solid #5788dd;
+  background: color-mix(in srgb, #5788dd 9%, var(--surface));
+  font-weight: 500;
+  font-size: 16px;
+  color: inherit;
+  line-height: 1.4;
+}
+.gapSentence .ieltsGap:focus-visible {
+  outline: 2px solid #5788dd;
+  outline-offset: 2px;
+}

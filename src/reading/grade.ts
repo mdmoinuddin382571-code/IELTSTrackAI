@@ -1,3 +1,4 @@
+import { validSlots } from "../../supabase/functions/server/exam/gaps.ts";
 import { complete, questions, paragraphs, words, legacy } from "./paper.ts";
 // Self-study solutions. Official mock keys remain in the edge function.
 const rows: [string, string, string][] = [
@@ -134,6 +135,7 @@ export function audit() {
   const issues: string[] = [];
   if (
     rows.length !== 40 ||
+    new Set(questions.map((q) => q.id)).size !== 40 ||
     questions.length !== 40 ||
     words(paragraphs.join(" ")) < 2000 ||
     new Set(questions.map((q) => q.prompt)).size !== 40
@@ -145,7 +147,8 @@ export function audit() {
     if (
       !p ||
       !why ||
-      !q.instruction ||
+      !validSlots(q.kind, q.prompt) ||
+      !q.instruction.trim() ||
       !k ||
       k.split(";").some((v) => !complete(i, v)) ||
       (q.limit && !norm(p).includes(norm(k.split(";")[0]))) ||

@@ -16,3 +16,24 @@ test("Reading publication checks and answer formats", () => {
   assert(!complete(39, a[39].split("|")[0]));
   assert(complete(39, "A|B|C", { ...questions[39], options: ["A", "B", "C", "D"], count: 3 }));
 });
+import { passages } from "../src/data.ts";
+import { segment, validSlots } from "../supabase/functions/server/exam/gaps.ts";
+import { sections, validate } from "../supabase/functions/server/exam/engine.ts";
+test("Completion slots preserve surrounding text and reject missing or repeated blanks", () => {
+  assert.deepEqual(segment("date", "Date: ___ June"), {
+    before: "Date: ",
+    blank: "date",
+    after: " June",
+  });
+  assert.throws(() => segment("date", "___ or ___"));
+  for (const [, , ...pairs] of passages)
+    for (const [prompt] of pairs) assert(validSlots("Sentence completion", prompt));
+  for (const module of ["Reading", "Listening"]) {
+    const parts = structuredClone(sections(module, true));
+    const item = parts.flatMap((p) => p.items).find((q) => q.prompt.includes("___"));
+    for (const prompt of ["No gap", "___ and ___"]) {
+      item.prompt = prompt;
+      assert(validate(module, parts).length);
+    }
+  }
+});

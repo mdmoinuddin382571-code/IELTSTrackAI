@@ -65,14 +65,23 @@ try {
     for (const [i, q] of s.items.entries()) {
       kinds.add(q.kind);
       const row = p.locator("#listen-" + (index + i));
+      if (q.prompt.includes("___")) {
+        const gap = row.locator(".ieltsGap");
+        assert.equal(await gap.count(), 1);
+        assert.deepEqual(
+          await gap.evaluate((el) => [
+            el.previousSibling?.textContent || "",
+            el.nextSibling?.textContent || "",
+          ]),
+          q.prompt.split("___"),
+        );
+      }
       if (!q.options.length) await row.locator("input").fill(q.keys[0]);
       else if (await row.locator("select").count())
         await row.locator("select").selectOption(q.keys[0]);
       else for (const key of q.keys) await row.locator("input").nth(q.options.indexOf(key)).check();
     }
-    await p.getByText("Read part transcript").click();
-    await p.locator(".listenRow").first().getByText("Check answer").click();
-    await p.locator(".listenRow .answerNote").waitFor();
+    assert.equal(await p.locator(".listeningSheet details,.listeningSheet .answerNote").count(), 0);
   }
   assert.equal(kinds.size, 15);
   await p.getByText(/Answered: 40\/40/).waitFor();
@@ -85,6 +94,17 @@ try {
   await button("Submit Listening").click();
   await p.locator(".examReport h3").filter({ hasText: "Listening · 40/40" }).waitFor();
   assert.equal(exam.results[0].score, 40);
+  const review = p.getByLabel("Review Listening answers");
+  for (const [filter, count] of [
+    ["Incorrect", 0],
+    ["Unanswered", 0],
+    ["Correct", 40],
+    ["All", 40],
+  ]) {
+    await review.selectOption(filter);
+    assert.equal(await p.locator(".examReport .answerNote blockquote").count(), count);
+  }
+
   assert.deepEqual(errors, []);
   console.log(
     "All 40 answers, 15 Listening formats, 4 audio tracks, missing audio, dark mobile and desktop passed",

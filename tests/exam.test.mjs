@@ -59,7 +59,7 @@ for (const academic of [true, false])
     assert.equal(view(e, t).module, undefined);
     assert.throws(() => finish(e, t));
   });
-test("expired answers lock, practice feedback, distinct raw conversions", () => {
+test("expired answers lock, deferred practice feedback, distinct raw conversions", () => {
   const e = start("Reading", false, false, 40);
   finish(e, e.end + 1);
   assert(e.results[0].expired);
@@ -68,7 +68,13 @@ test("expired answers lock, practice feedback, distinct raw conversions", () => 
   assert.equal(band("Reading", true, 30), 7);
   assert.equal(band("Reading", false, 30), 6);
   const p = start("Listening", false, true, 40);
-  assert(view(p, 45).parts[0].items[0].keys);
+  assert(
+    view(p, 45).parts.every(
+      (part) => !part.text && part.items.every((q) => !q.keys && !q.explanation && !q.evidence),
+    ),
+  );
+  finish(p, 48);
+  assert(view(p, 49).results[0].parts[0].items[0].keys);
 });
 
 test("criterion weighting and incomplete speaking status", () => {

@@ -91,6 +91,11 @@ try {
     assert.equal(await p.locator(".readItem").count(), parts[k + 1] - parts[k]);
     for (let i = parts[k]; i < parts[k + 1]; i++) {
       const item = p.locator("#readQ" + i);
+      if (questions[i].prompt.includes("___")) {
+        const gap = item.locator(".ieltsGap");
+        assert.equal(await gap.count(), 1);
+        assert.equal(await gap.getAttribute("id"), questions[i].id);
+      }
       if (questions[i].limit) {
         if (i === 4) {
           await item.locator("input").fill("too long");

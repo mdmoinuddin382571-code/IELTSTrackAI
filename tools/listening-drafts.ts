@@ -26,8 +26,15 @@ export function checkPart(section: Section, part: number) {
     !text(section.text) ||
     !Array.isArray(section.items) ||
     section.items.length !== 10
-  )
-    throw Error("Expected title, script and ten questions");
+  ) {
+    const numbers = new Set(section?.items?.map((q) => (q as { number?: number })?.number));
+    const missing = Array.from({ length: 10 }, (_, i) => part * 10 + i + 1).filter(
+      (n) => !numbers.has(n),
+    );
+    throw Error(
+      `Incomplete — Not Ready for Practice. Expected title, script and ten questions. Missing: ${missing.join(", ")}`,
+    );
+  }
   const lines = section.text.split("\n");
   if (section.text.trim().split(/\s+/).length < 400) throw Error("Script too short");
   if (part % 2 === 0 && !["A:", "B:"].every((prefix) => lines.some((l) => l.startsWith(prefix))))
@@ -66,7 +73,7 @@ export function checkPart(section: Section, part: number) {
 async function generate(topic: string, part: number, model: string, band: number) {
   const key = Deno.env.get("OPENROUTER_API_KEY");
   if (!key) throw Error("OPENROUTER_API_KEY is required for new drafts");
-  const prompt = `Write original IELTS-style Listening practice for band ${band}. Theme: ${topic}. Part ${part + 1}: ${stages[part]}. Return JSON {title,text,items}. text: natural 500–650 word recording script with newline-separated turns or paragraphs. Dialogue lines begin A: or B:. items: exactly ten distinct questions, numbers ${part * 10 + 1}–${part * 10 + 10}, in script order, grouped by question type. Each item has number, kind (one of ${kinds.join(", ")}), prompt, options (string array), keys (array of accepted answers), count (1 except Choose two is 2), ref (one-based script line containing evidence), explanation (detailed justification). Use three or more options for Matching, Multiple choice, Classification and Word bank, exactly five for Choose two; keys are exact option strings. Other kinds have empty options and primary key verbatim from referenced line; include valid alternatives where appropriate. Maximum two words per written answer. Use ___ for blanks. Do not copy published material.`;
+  const prompt = `Write original IELTS-style Listening practice for band ${band}. Theme: ${topic}. Part ${part + 1}: ${stages[part]}. Return JSON {title,text,items}. text: natural 500–650 word recording script with newline-separated turns or paragraphs. Dialogue lines begin A: or B:. items: exactly ten distinct questions, numbers ${part * 10 + 1}–${part * 10 + 10}, in script order, grouped by question type. Each item has number, kind (one of ${kinds.join(", ")}), prompt, options (string array), keys (array of accepted answers), count (1 except Choose two is 2), ref (one-based script line containing evidence), explanation (detailed justification). Use three or more options for Matching, Multiple choice, Classification and Word bank, exactly five for Choose two; keys are exact option strings. Other kinds have empty options and primary key verbatim from referenced line; include valid alternatives where appropriate. Maximum two words per written answer. Use exactly one ___ at the missing word position for completion and Word bank prompts, no markers for other types. Do not copy published material.`;
   const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
