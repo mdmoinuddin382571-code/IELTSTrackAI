@@ -1,0 +1,325 @@
+.discovery {
+  --accent: light-dark(#174fc5, #a6c7ff);
+  container-type: inline-size;
+  color: var(--ink);
+  padding-bottom: 36px;
+}
+.discovery.module1 {
+  --accent: light-dark(#a53d05, #ffb383);
+}
+.discovery.module2 {
+  --accent: light-dark(#056749, #63e3b8);
+}
+.discovery.module3 {
+  --accent: light-dark(#6439b0, #d2b4ff);
+}
+.discovery h1 {
+  font: 750 clamp(30px, 4cqw, 42px)/1.18 var(--display);
+  letter-spacing: -0.045em;
+  margin: 0;
+}
+.discovery p {
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 7px 0 0;
+  color: var(--muted);
+}
+.topicHead,
+.topicCount,
+.topicMeta,
+.topicFoot,
+.topicIntro,
+.topicEnd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.topicHead {
+  margin: 26px 0;
+}
+.topicExam,
+.topicBack,
+.topicCount a,
+.topicMeta strong,
+.topicFoot > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+  font-weight: 650;
+  font-size: 14px;
+}
+.topicExam,
+.topicBack,
+.topicCount a {
+  min-height: 44px;
+}
+.topicExam {
+  padding: 0 15px;
+  border-radius: 12px;
+  border: 1px solid var(--accent);
+  background: var(--surface);
+}
+.topicExam:hover {
+  background: var(--raised);
+}
+.topicFilters {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.topicFilters label {
+  font-size: 13px;
+  font-weight: 600;
+  flex: 1 1 130px;
+  min-width: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.topicFilters label:first-child {
+  flex: 3 1 225px;
+}
+.topicFilters label div {
+  position: relative;
+}
+.topicFilters svg {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  color: var(--muted);
+}
+.topicFilters :is(input, select) {
+  margin: 0;
+  height: 46px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  background-color: var(--surface);
+  color: var(--ink);
+  border: 1px solid light-dark(#818da0, #8096b5);
+  font-size: 14px;
+  font-weight: 450;
+  border-radius: 11px;
+  padding: 0 12px;
+}
+.topicFilters input {
+  padding-left: 42px;
+}
+.topicFilters input::placeholder {
+  color: var(--muted);
+}
+.topicCount {
+  margin: 16px 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.topicGrid,
+.topicSets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+.topicCard {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  transition:
+    box-shadow 0.2s,
+    transform 0.2s;
+}
+.topicArt {
+  aspect-ratio: 2/1;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--raised);
+  color: var(--accent);
+}
+.topicArt img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.32s;
+}
+.topicCopy {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.topicMeta {
+  gap: 6px;
+}
+.topicMeta strong,
+.topicMeta span,
+.topicCopy small,
+.topicFoot span {
+  font-size: 13px;
+}
+.topicMeta span,
+.topicCopy small,
+.topicFoot span {
+  color: var(--muted);
+  font-weight: 500;
+}
+.topicCard h2 {
+  font-size: 22px;
+  line-height: 1.25;
+  margin: 12px 0 0;
+}
+.topicCard h2 a {
+  color: inherit;
+}
+.topicCard h2 a:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.topicCopy p {
+  margin-bottom: 18px;
+  font-size: 14px;
+  flex: 1;
+}
+.topicFoot {
+  margin-top: 15px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+  gap: 8px;
+}
+.topicMark {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 50%;
+  z-index: 1;
+  box-shadow: 0 3px 10px #15223320;
+}
+.topicCard:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.topicIntro {
+  justify-content: start;
+  margin: 16px 0 26px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  gap: 0;
+}
+.topicIntro .topicArt {
+  flex: 1 1 250px;
+}
+.topicIntro > div:last-child {
+  flex: 2 1 300px;
+  padding: 22px;
+}
+.topicIntro strong,
+.topicSet small {
+  color: var(--accent);
+}
+.topicSet {
+  padding: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+.topicSet > div {
+  min-width: 0;
+}
+.topicSet .btn {
+  margin-top: 14px;
+}
+.topicSets {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.topicIntro ~ h2,
+.topicIntro ~ div > h2 {
+  font-size: 23px;
+  margin: 24px 0 14px;
+}
+.topicEnd {
+  margin-top: 24px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .topicCard:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 26px #142f541a;
+  }
+  .topicCard:hover img {
+    transform: scale(1.035);
+  }
+}
+@container (max-width:860px) {
+  .topicGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .topicFilters label:first-child {
+    flex-basis: 100%;
+  }
+}
+@container (max-width:570px) {
+  .topicGrid,
+  .topicSets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .topicFilters {
+    gap: 10px;
+  }
+  .topicFilters label {
+    flex-basis: 125px;
+  }
+  .topicFilters :is(input, select) {
+    font-size: 16px;
+  }
+  .topicCopy {
+    padding: 17px;
+  }
+  .topicCount {
+    gap: 5px;
+  }
+  .topicSet {
+    padding: 14px;
+  }
+}
+.discovery :is(input, select, a, button) {
+  transition-property: box-shadow, transform;
+}
+[data-theme="dark"] .discovery .topicFilters :is(input, select) {
+  border-color: #8096b5;
+}
+.workspace .discovery article.topicCard {
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.workspace .discovery article.topicSet {
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+}
+.discovery {
+  background: var(--canvas);
+}

@@ -1,0 +1,60 @@
+.soundBar {
+  flex: 1 1 320px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 10px;
+  min-width: 0;
+  color: var(--ink);
+}
+.soundBar > div {
+  flex: 1 1 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.soundBar > button,
+.audioDeck button[aria-label] {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--ink);
+  flex-shrink: 0;
+}
+.soundBar > button:first-of-type,
+.audioDeck button[aria-label] {
+  background: #006b50;
+  color: white;
+}
+.soundBar svg {
+  width: 20px;
+}
+.soundBar input[type="range"],
+.audioDeck .soundBar input[type="range"] {
+  min-width: 0;
+  max-width: none;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  height: 32px;
+  accent-color: light-dark(#006749, #68e6be);
+  cursor: pointer;
+}
+.soundBar > input[type="range"] {
+  flex: 1 1 70px;
+  max-width: 100px;
+}
+.audioDeck .soundBar > input[type="range"] {
+  width: 85px;
+}
+.soundBar button:disabled,
+.audioDeck button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}

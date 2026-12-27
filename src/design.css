@@ -1976,3 +1976,20 @@ footer {
   background: var(--raised);
   outline: 2px solid var(--blue);
 }
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 3px solid light-dark(#1448ad, #a9d3ff);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--surface);
+}
+html {
+  scroll-padding-block: 100px 98px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

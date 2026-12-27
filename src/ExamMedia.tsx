@@ -1,3 +1,4 @@
+import AudioBar from "./AudioBar";
 import { trackSource } from "./audioTracks";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Play } from "lucide-react";
@@ -43,42 +44,49 @@ export function ListeningPlayer({
   return (
     <div className="audioDeck">
       <b>Track {track + 1} / 4</b>
-      <audio
-        key={track}
-        ref={player}
-        src={trackSource(track)}
-        controls={data.practice}
-        preload="metadata"
-        onError={() => E("Audio failed to load. Check connection.")}
-        onLoadedMetadata={(e) => {
-          D(e.currentTarget.duration);
-          e.currentTarget.volume = volume;
-          P(0);
-        }}
-        onWaiting={() => {
-          if (!data.practice && started) E("Buffering. The exam clock continues.");
-        }}
-        onPlaying={() => E("")}
-        onTimeUpdate={(e) => P(e.currentTarget.currentTime)}
-      />
+      {data.practice ? (
+        <AudioBar key={track} src={trackSource(track)} />
+      ) : (
+        <audio
+          key={track}
+          ref={player}
+          src={trackSource(track)}
+
+          preload="metadata"
+          onError={() => E("Audio failed to load. Check connection.")}
+          onLoadedMetadata={(e) => {
+            D(e.currentTarget.duration);
+            e.currentTarget.volume = volume;
+            P(0);
+          }}
+          onWaiting={() => {
+            if (!data.practice && started) E("Buffering. The exam clock continues.");
+          }}
+          onPlaying={() => E("")}
+          onTimeUpdate={(e) => P(e.currentTarget.currentTime)}
+        />
+      )}
       {!data.practice && (
         <>
           <button
-            className="btn"
+            aria-label={`Play section ${data.played.length + 1}`}
+            title="Play next section"
             disabled={busy || playing || !!review || data.played.length >= 4 || !duration}
             onClick={() => play(data.played.length)}
           >
             <Play size={15} />
+          </button>
+          <span role="status">
             {!duration
               ? "Loading…"
               : playing
-                ? "In progress"
+                ? "Playing"
                 : review
                   ? `Review · ${clock(review)}`
                   : data.played.length === 4
                     ? "Finished"
-                    : `Play section ${data.played.length + 1}`}
-          </button>
+                    : ""}
+          </span>
           <progress aria-label="Playback" max={duration || 1} value={pos} />
           <small>
             {clock(Math.floor(pos))} / {clock(Math.floor(duration))}

@@ -1,3 +1,5 @@
+import Discovery from "./Discovery";
+import AudioBar from "./AudioBar";
 import WritingStudio from "./WritingStudio";
 import { bank } from "./writingBank";
 import Drills from "./Drills";
@@ -21,6 +23,7 @@ export default function Practice({ path }: { path: string }) {
     n = Number(id),
     key = "draft:" + path,
     answers: string[] = s[key] || [];
+  const params = new URLSearchParams(location.search);
   const selectedCue = cue[Number(new URLSearchParams(location.search).get("cue") ?? -1)];
   const [query, Q] = useState(""),
     [error, E] = useState(""),
@@ -32,8 +35,8 @@ export default function Practice({ path }: { path: string }) {
     [index, I] = useState(0),
     [status, T] = useState(""),
     [consent, C] = useState(false),
-    [part, P] = useState(selectedCue ? 2 : 1),
-    [topic, U] = useState(selectedCue || "home");
+    [part, P] = useState(selectedCue ? 2 : params.get("part") === "3" ? 3 : 1),
+    [topic, U] = useState(selectedCue || params.get("subject") || "home");
   const [cueEnd, setCueEnd] = useState(0),
     [seconds, setSeconds] = useState(0);
   useEffect(() => {
@@ -207,8 +210,16 @@ export default function Practice({ path }: { path: string }) {
       B(false);
     }
   }
+  if (
+    (voice || (i >= 0 && !id)) &&
+    !params.has("drills") &&
+    !params.has("cue") &&
+    !params.has("examiner") &&
+    !params.has("evaluate")
+  )
+    return <Discovery module={voice ? 3 : i} />;
   if (chat) {
-    const list = part === 2 ? cue : topics;
+    const list = part === 2 ? cue : [...new Set([...topics, topic])];
     const send = () => {
       const history = [...messages, query];
       ask(
@@ -487,23 +498,12 @@ export default function Practice({ path }: { path: string }) {
         <section>
           {listen ? (
             <>
-              <p>Browser narration · original script</p>
-              {window.speechSynthesis ? (
-                <>
-                  <button className="btn" onClick={() => speak(text)}>
-                    Play / replay
-                  </button>{" "}
-                  <button
-                    onClick={() =>
-                      speechSynthesis.paused ? speechSynthesis.resume() : speechSynthesis.pause()
-                    }
-                  >
-                    Pause / resume
-                  </button>
-                </>
-              ) : (
-                "Speech playback unavailable in this browser."
-              )}
+              <p>Listening warm-up · Synthetic narration</p>
+              <AudioBar src={"/topics/" + n + ".mp3"} />
+              <details>
+                <summary>Review transcript</summary>
+                <p>{text}</p>
+              </details>
             </>
           ) : (
             <p className="whitespace-pre-line">{text}</p>

@@ -84,7 +84,7 @@ try {
   await p.goto("https://fixture.invalid/");
   await p.locator(".guestHome").waitFor();
   await p.locator(".guestHome .skillDeck a").first().click();
-  await p.getByText("Open test").click();
+  await p.getByText("Full Reading test", { exact: true }).click();
   await p.getByRole("checkbox", { name: /I am ready/ }).check();
   await button("Start exam").click();
   await p.locator(".navigator").waitFor();

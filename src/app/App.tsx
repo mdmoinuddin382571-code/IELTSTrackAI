@@ -674,7 +674,10 @@ function Workspace({ path }: { path: string }) {
               ) : page === "ai-tutor" ? (
                 <Tutor key={search} />
               ) : ["practice", "mock-tests", "speaking"].includes(page) ? (
-                <Practice key={path + search} path={path} />
+                <Practice
+                  key={path + (/\b(cue|examiner|drills|evaluate)=/.test(search) ? search : "")}
+                  path={path}
+                />
               ) : (
                 <Student key={path} path={path} />
               )}

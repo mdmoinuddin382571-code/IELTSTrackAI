@@ -18,7 +18,7 @@ const groups = [
   "Communication",
   "Goals",
 ];
-function category(id: number) {
+export function category(id: number) {
   const title = cue[id];
   if (/phone|device|online|video/.test(title)) return "Technology";
   if (/waste|clean-up|protect/.test(title)) return "Environment";
@@ -46,7 +46,7 @@ function category(id: number) {
       ][id]
     : groups[Math.floor((id - 15) / 10)];
 }
-const difficulty = (id: number) =>
+export const difficulty = (id: number) =>
   ["Communication", "Goals", "Society"].includes(category(id))
     ? "Advanced"
     : ["Places", "Objects", "People", "Habits"].includes(category(id))

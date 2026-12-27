@@ -86,6 +86,7 @@ try {
   await p.getByLabel("Save Cooling the city").click();
   await p.getByLabel("Expand sidebar").click();
   assert.equal(await p.locator("html").getAttribute("data-theme"), "dark");
+  await p.getByText("Browse all drills").click();
   await p.getByLabel("Drill status").selectOption("Saved");
   assert.equal(await p.locator(".drill").count(), 1);
   assert.equal(await p.evaluate(() => localStorage.length + sessionStorage.length), 0);
@@ -93,6 +94,7 @@ try {
   await p.getByLabel("Drill status").selectOption("Saved");
   assert.equal(await p.locator(".drill").count(), 0);
   await go("speaking");
+  await p.getByText("Browse all drills").click();
   await p.getByLabel("Search drills").fill("journey");
   await p.getByText("Use prompt", { exact: false }).click();
   assert.equal(await p.getByLabel("Topic", { exact: true }).inputValue(), "a journey");
