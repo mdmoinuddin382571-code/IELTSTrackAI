@@ -34,8 +34,8 @@ async function assess(e: Exam, m: string, user: string) {
   await limit("ai:" + user, 40, 3600);
   const writing = m === "Writing";
   const instruction = writing
-    ? 'Evaluate each task separately for Task Achievement (Task Response for Task 2), Coherence and Cohesion, Lexical Resource, Grammatical Range and Accuracy. Return JSON {"feedback":"criterion scores and detailed feedback by task with evidence and next steps", "scores":[[4 numeric bands for Task 1],[4 numeric bands for Task 2]]}. Omit scores if insufficient.'
-    : 'Evaluate transcript for fluency and coherence (text evidence only), lexical resource, grammatical range and accuracy. Pronunciation and delivery unassessed; do not estimate overall speaking. Return JSON {"feedback":"detailed criterion feedback and next steps"}.';
+    ? 'Evaluate each task separately for Task Achievement (Task Response for Task 2), Coherence and Cohesion, Lexical Resource, Grammatical Range and Accuracy. Check Task 1 overview, key features, units and comparisons against the supplied table or letter purpose, tone and all requests. Check Task 2 position, question coverage, paragraph progression, examples and conclusion. Identify strengths, omissions and priorities with evidence; include one specific exercise per task. Return JSON {"feedback":"detailed feedback separated by task", "scores":[[4 numeric bands for Task 1],[4 numeric bands for Task 2]],"edits":[{"task":1,"original":"exact sentence copied from this response","issue":"explain grammar, vocabulary, structure or cohesion issue","correction":"minimal correction","alternative":"natural paraphrase"}]}. Include up to two useful edits per task without inventing errors or making vocabulary needlessly complex. Omit scores if insufficient.'
+    : 'Evaluate transcript for fluency and coherence (text evidence only), lexical resource, grammatical range and accuracy. Pronunciation and delivery unassessed; do not estimate overall speaking. Return JSON {"feedback":"strengths and limitations with direct quotes, grammar corrections, natural alternatives, two follow-up questions and a tailored practice exercise"}.';
   const data = sections(r.module, e.academic).map((s, i) => ({
     task: s.text,
     prompt: s.items[0].prompt,
@@ -47,7 +47,7 @@ async function assess(e: Exam, m: string, user: string) {
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: (await get("model")) || "openai/gpt-4o-mini",
-      max_tokens: 1800,
+      max_tokens: 2600,
       messages: [
         {
           role: "system",
@@ -67,7 +67,21 @@ async function assess(e: Exam, m: string, user: string) {
   r.feedback = result.feedback;
   const scores = result.scores;
   if (writing && (r.band = writingBand(scores)) !== null) {
-    r.feedback += `\nTask 1: ${scores[0].join(" / ")} · Task 2: ${scores[1].join(" / ")} (double weight)`;
+    r.criteria = scores;
+  }
+  if (writing && Array.isArray(result.edits)) {
+    r.edits = [];
+    for (const edit of result.edits.slice(0, 4)) {
+      if (!edit || ![1, 2].includes(edit.task)) continue;
+      const { task, original, issue, correction, alternative } = edit;
+      if (
+        [original, issue, correction, alternative].every(
+          (x) => typeof x === "string" && x.trim() && x.length <= 800,
+        ) &&
+        r.draft.answers[task - 1].includes(original)
+      )
+        r.edits.push({ task, original, issue, correction, alternative });
+    }
   }
 }
 export async function exam(user: string, input: unknown, admin: boolean) {

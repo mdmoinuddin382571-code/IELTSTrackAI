@@ -279,6 +279,14 @@ It would be unwise to prescribe the hospital routine for every occasion. A famil
   ],
 };
 export const academic = [cooling, tide, memory];
+// Keep prompts, answer order and options stable for saved River attempts.
+cooling.items[7].kind = "Diagram labelling";
+cooling.items[8].kind = "Flow-chart completion";
+for (const item of tide.items.slice(3, 6)) item.kind = "Matching features";
+for (const item of tide.items.slice(7, 10)) item.kind = "Table completion";
+for (const item of memory.items.slice(4, 7)) item.kind = "Matching sentence endings";
+for (const item of memory.items.slice(7, 9)) item.kind = "Summary completion";
+
 const venues = "Exchange|Foundry|Pavilion|Depot";
 const town: Section = {
   title: "Community venues and cycle hire",

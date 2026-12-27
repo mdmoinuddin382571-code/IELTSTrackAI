@@ -44,6 +44,18 @@ try {
   await p.goto("https://test.local/mock-tests/session/exam?id=fixture");
   await p.locator(".navigator .jump button").first().waitFor();
   assert.equal(await p.locator(".navigator .jump button").count(), 40);
+  await p.locator(".passageBody").evaluate((node) => {
+    const t = node.querySelector("span").lastChild;
+    const range = document.createRange();
+    range.setStart(t, 4);
+    range.setEnd(t, 13);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  });
+  await p.getByRole("button", { name: "mint" }).click();
+  await p.getByRole("button", { name: "Add note" }).click();
+  await p.getByLabel("Note 1", { exact: true }).fill("Check the date");
+  assert.equal(await p.locator("mark[data-mark=mint]").innerText(), "centuries");
   await p.getByLabel("Match", { exact: true }).selectOption("A disappearing trade");
   await p.getByRole("button", { name: "Flag", exact: true }).click();
   await p.locator(".navigator .jump button").last().click();
@@ -53,6 +65,13 @@ try {
   await p.getByText("Saved", { exact: true }).waitFor();
   assert(exam.draft.answers[39]);
   await p.reload();
+  await p.getByText("Notes (1)").click();
+  assert.equal(await p.getByLabel("Note 1", { exact: true }).inputValue(), "Check the date");
+  await p.getByLabel("Note 1", { exact: true }).fill("Updated");
+  await p.getByText("Delete note", { exact: true }).click();
+  assert.equal(await p.getByLabel("Note 1", { exact: true }).inputValue(), "");
+  await p.getByLabel("Delete highlight 1").click();
+  assert.equal(await p.locator(".passageBody mark").count(), 0);
   await p.getByText("Review", { exact: true }).first().click();
   await p.getByText("Flagged (1)").waitFor();
   await p.getByText("Return", { exact: true }).click();

@@ -45,6 +45,13 @@ globalThis.fetch = async (input, init) => {
       return Response.json({ error: "private provider detail" }, { status: providerStatus });
     const content = JSON.stringify({
       feedback: "fixture",
+      edits: ["Example submission", "Not written"].map((original) => ({
+        task: 1,
+        original,
+        issue: "example",
+        correction: "sentence",
+        alternative: "rewrite",
+      })),
       scores: [
         [6, 6, 6, 6],
         [6, 6, 6, 6],
@@ -107,6 +114,8 @@ for (const [i, count] of [40, 40, 2, 3].entries()) {
   assert(!JSON.stringify(exam.parts).includes('"keys"'));
   exam.draft.at = count - 1;
   exam.draft.flags = [0];
+  if (i === 1)
+    exam.draft.annotations = [{ part: 0, start: 0, end: 5, note: "check paragraph", color: "sky" }];
   if (i >= 2) exam.draft.answers.fill("Example submission");
   await act("save");
   await act("read");
@@ -118,7 +127,10 @@ assert.deepEqual(
   exam.results.map((r: any) => r.score),
   [0, 0, null, null],
 );
+assert.equal(exam.results[1].draft.annotations[0].note, "check paragraph");
 await act("assess", "Writing");
+assert.equal(exam.results[2].edits.length, 1);
+assert.equal(exam.results[2].criteria[1][2], 6);
 assert.equal(exam.results[2].band, 6);
 await act("assess", "Speaking");
 assert.equal(exam.results[3].feedback, "fixture");

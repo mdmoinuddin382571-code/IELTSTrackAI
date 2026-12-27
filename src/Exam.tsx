@@ -1,18 +1,13 @@
+import ReadingAid from "./ReadingAid";
+import { useStudent } from "./store";
+import ReadingDesk from "./ReadingDesk";
+import { trackSource } from "./audioTracks";
 import ListeningSheet from "./ListeningSheet";
 import { session, memoryCache } from "./store";
 import { SavePrompt } from "./Guest";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import {
-  AlarmClock,
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Flag,
-  Highlighter,
-  Save,
-  ChevronDown,
-} from "lucide-react";
+import { AlarmClock, ArrowLeft, ArrowRight, Check, Flag, Save, ChevronDown } from "lucide-react";
 import { Logo } from "./Public";
 import { run, durations } from "./ExamLobby";
 import { Clip, ListeningPlayer, Recorder } from "./ExamMedia";
@@ -20,7 +15,7 @@ import type { Draft, Module } from "../supabase/functions/server/exam/engine";
 import type { Item } from "../supabase/functions/server/exam/bank";
 export const clock = (sec: number) =>
   `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
-type Question = Item & { number: number; evidence?: string };
+type Question = Item & { number: number; evidence?: string; explanation?: string };
 type Part = { title: string; text: string; table: string[][] | null; items: Question[] };
 type Result = {
   module: Module;
@@ -32,6 +27,14 @@ type Result = {
   band: number | null;
   correct: boolean[];
   feedback?: string;
+  criteria?: number[][];
+  edits?: {
+    task: number;
+    original: string;
+    issue: string;
+    correction: string;
+    alternative: string;
+  }[];
 };
 type Session = {
   edition?: number;
@@ -129,39 +132,38 @@ function Answer({
     </fieldset>
   );
 }
-function Text({ text, marks }: { text: string; marks: string[] }) {
-  return (
-    <>
-      {text.split("\n").map((line, i) => {
-        if (!marks.length)
-          return (
-            <p key={i}>
-              {text.includes("\n") && <b>{i + 1}. </b>}
-              {line}
-            </p>
-          );
-        const chunks = line.split(
-          new RegExp(
-            "(" +
-              marks
-                .filter(Boolean)
-                .map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-                .join("|") +
-              ")",
-            "g",
-          ),
-        );
-        return (
-          <p key={i}>
-            {text.includes("\n") && <b>{i + 1}. </b>}
-            {marks.length ? chunks.map((t, j) => (j % 2 ? <mark key={j}>{t}</mark> : t)) : line}
-          </p>
-        );
-      })}
-    </>
-  );
+function advice(q: Question, value: string) {
+  if (!value.trim())
+    return "Unanswered. Mark the clue in the source, then try this question again without looking at the key.";
+  if (q.count > 1)
+    return `You matched ${value.split("|").filter((x) => q.keys.includes(x)).length} of ${q.count} required choices. Check each option independently.`;
+  if (q.kind.includes("Not Given"))
+    return "Underline the whole claim. Distinguish direct contradiction from a missing detail.";
+  if (q.kind === "Matching headings")
+    return "Write a five-word summary of the paragraph before comparing headings. Reject options that only cover one example.";
+  if (q.options.length)
+    return "Compare your selection with the exact relationship in the source. A repeated word alone does not establish a match.";
+  if (value.trim().split(/\s+/).length > 2)
+    return "Over the word limit. Remove extra words and copy only the missing phrase.";
+  const a = value.trim().toLowerCase();
+  if (
+    q.keys.some((key) => {
+      const b = key.toLowerCase();
+      if (Math.min(a.length, b.length) < 4) return false;
+      let i = 0;
+      while (i < a.length && a[i] === b[i]) i++;
+      return (
+        a.slice(i + 1) === b.slice(i + 1) ||
+        a.slice(i) === b.slice(i + 1) ||
+        a.slice(i + 1) === b.slice(i)
+      );
+    })
+  )
+    return "Possible spelling or word-ending error. Compare the letters and check singular versus plural.";
+  return "Check the required word class, units and spelling. Copy the shortest phrase that answers the question.";
 }
 function Breakdown({ result }: { result: Result }) {
+  const { s } = useStudent();
   const groups = new Map<string, { correct: number; total: number }>();
   for (const q of result.parts.flatMap((p) => p.items)) {
     const group = groups.get(q.kind) || { correct: 0, total: 0 };
@@ -170,9 +172,30 @@ function Breakdown({ result }: { result: Result }) {
     groups.set(q.kind, group);
   }
   const ranked = [...groups].sort(([, a], [, b]) => a.correct / a.total - b.correct / b.total);
+  const [focus, weak] = ranked[0],
+    best = ranked.at(-1)!;
+  const lesson =
+    result.module === "Listening"
+      ? /completion/i.test(focus)
+        ? 6
+        : 5
+      : focus.includes("Not Given")
+        ? 2
+        : focus.includes("headings")
+          ? 0
+          : 1;
+  const missed = result.parts
+    .flatMap((p) => p.items)
+    .filter((q) => q.kind === focus && !result.correct[q.number - 1]);
   return (
     <section className="breakdown">
       <h3>Accuracy by question type</h3>
+      <p>
+        {Number(result.score) * 2.5}% correct {s.target ? ` · Target band ${s.target}` : ""}
+        {best[1].correct > 0
+          ? ` · Highest accuracy: ${best[0]} (${best[1].correct}/${best[1].total})`
+          : ""}
+      </p>
       {ranked.map(([kind, g]) => (
         <div key={kind}>
           <span>{kind}</span>
@@ -187,6 +210,26 @@ function Breakdown({ result }: { result: Result }) {
           ? `Practise next: ${ranked[0][0]}. Review missed answers against the evidence below.`
           : "All questions correct."}
       </p>
+      {missed.length > 0 && (
+        <>
+          <p>
+            Today · Rework{" "}
+            {missed
+              .slice(0, 3)
+              .map((q) => "Q" + q.number)
+              .join(", ")}
+            . For each, write the source clue in your own words. This week · Repeat the timed module
+            and compare your {focus.toLowerCase()} accuracy with {weak.correct}/{weak.total}.
+          </p>
+          <nav className="reviewActions">
+            <Link to={"/learn/" + lesson}>Review technique</Link>
+            <Link to="/vocabulary">Vocabulary</Link>
+            <Link to="/grammar">Grammar</Link>
+            <Link to="/study-plan">Study plan</Link>
+            <Link to={"/mock-tests?module=" + result.module}>Timed retake</Link>
+          </nav>
+        </>
+      )}
     </section>
   );
 }
@@ -241,8 +284,75 @@ function Report({
                 Request AI feedback on {r.module === "Speaking" ? "transcript" : "both tasks"}
               </button>
             )}
+            {r.module === "Writing" && (
+              <>
+                <div className="reviewScores">
+                  {r.draft.answers.map((a, i) => {
+                    const words = a.trim().split(/\s+/).filter(Boolean).length,
+                      min = i ? 250 : 150;
+                    return (
+                      <section key={i}>
+                        <strong>
+                          Task {i + 1} · {words} words
+                        </strong>
+                        <p>
+                          {words < min ? `${min - words} below the minimum` : "Minimum met"} ·{" "}
+                          {i ? "Double weight" : "Single weight"}
+                        </p>
+                        {r.criteria?.[i]?.map((score, j) => (
+                          <div className="row" key={j}>
+                            <span>
+                              {
+                                [
+                                  i ? "Task Response" : "Task Achievement",
+                                  "Coherence and Cohesion",
+                                  "Lexical Resource",
+                                  "Grammatical Range and Accuracy",
+                                ][j]
+                              }
+                            </span>
+                            <b>{score}</b>
+                          </div>
+                        ))}
+                        <Link
+                          to={i ? "/learn/4" : data.academic ? "/learn/3" : "/practice/writing/5"}
+                        >
+                          {i
+                            ? "Develop an argument"
+                            : data.academic
+                              ? "Write an overview"
+                              : "Practise letter tone"}{" "}
+                          →
+                        </Link>
+                      </section>
+                    );
+                  })}
+                </div>
+                <small>AI bands are estimates, not official IELTS results.</small>
+              </>
+            )}
+            {r.module === "Speaking" && (
+              <p>
+                Transcript review only. Pronunciation and delivery are not scored.{" "}
+                <Link to="/learn/7">Practise developing answers →</Link>
+              </p>
+            )}
             {r.feedback && <p className="whitespace-pre-wrap">AI estimate · {r.feedback}</p>}
-            {r.parts.map((p) => (
+            {r.edits?.map((edit, index) => (
+              <details key={index}>
+                <summary>
+                  Task {edit.task} · “{edit.original}”
+                </summary>
+                <p>{edit.issue}</p>
+                <p>
+                  <strong>Correction:</strong> {edit.correction}
+                </p>
+                <p>
+                  <strong>Alternative:</strong> {edit.alternative}
+                </p>
+              </details>
+            ))}
+            {r.parts.map((p, partIndex) => (
               <details key={p.title}>
                 <summary>
                   {p.title}{" "}
@@ -250,7 +360,35 @@ function Report({
                     `${p.items.filter((q) => r.correct[q.number - 1]).length}/${p.items.length}`}
                   <ChevronDown />
                 </summary>
+                {p.table && (
+                  <table>
+                    <tbody>
+                      {p.table.map((row) => (
+                        <tr key={row[0]}>
+                          {row.map((v, i) => (
+                            <td key={i}>{v}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                {r.module === "Listening" && (
+                  <audio
+                    aria-label={`Replay part ${partIndex + 1}`}
+                    controls
+                    preload="none"
+                    src={trackSource(partIndex)}
+                  />
+                )}
                 <p className="whitespace-pre-wrap">{p.text}</p>
+                {r.draft.annotations
+                  ?.filter((a) => a.part === partIndex)
+                  .map((a, i) => (
+                    <blockquote key={i}>
+                      “{p.text.slice(a.start, a.end)}” · {a.note}
+                    </blockquote>
+                  ))}
                 {p.items.map((q) => {
                   const i = q.number - 1;
                   return (
@@ -258,13 +396,23 @@ function Report({
                       <strong>
                         {q.number}. {q.prompt}
                       </strong>
-                      <p className="whitespace-pre-wrap">{r.draft.answers[i] || "Unanswered"}</p>
+                      <p className="whitespace-pre-wrap">
+                        {(q.count > 1
+                          ? r.draft.answers[i]?.split("|").join(" + ")
+                          : r.draft.answers[i]) || "Unanswered"}
+                      </p>
                       {r.module === "Speaking" && <Clip id={data.id} part={i} />}
                       {r.score != null && (
                         <div className="answerNote">
                           {r.correct[i] ? "Correct" : "Review"} ·{" "}
                           {q.keys.join(q.count > 1 ? " + " : " / ")}
-                          <p>{q.evidence}</p>
+                          <p>{q.explanation}</p>
+                          <blockquote>{q.evidence}</blockquote>
+                          {!r.correct[i] && (
+                            <p>
+                              <b>Try next:</b> {advice(q, r.draft.answers[i])}
+                            </p>
+                          )}
                         </div>
                       )}
                     </div>
@@ -502,9 +650,12 @@ export default function Exam() {
       <div className="examBar">
         <Logo />
         <b>
-          River 01 · {m}
-          {listening ? ` · Part ${part + 1}` : ""}
+          River 01 · {m}· {m === "Writing" ? "Task" : m === "Reading" ? "Section" : "Part"}{" "}
+          {part + 1}
         </b>
+        <span className="examCounts">
+          {items.length - missing.length}/{items.length} answered · {draft.flags.length} flagged
+        </span>
         <small role="status">{status}</small>
         <strong className={left <= 300 && !practice ? "urgent" : ""}>
           <AlarmClock size={18} />
@@ -599,30 +750,21 @@ export default function Exam() {
             >
               <section key={section.title}>
                 <h3>{section.title}</h3>
-                {m === "Reading" && (
-                  <button
-                    className="markButton"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      const t = window.getSelection()?.toString().trim();
-                      if (t && t.length <= 400 && section.text.includes(t))
-                        change({ highlights: [...new Set([...draft.highlights, t])].slice(-60) });
-                      else alert("Select up to 400 characters in the passage first.");
+                {m === "Reading" ? (
+                  <ReadingDesk
+                    part={part}
+                    passages={parts.map((p) => p.text)}
+                    draft={draft}
+                    change={change}
+                    jump={(i) => {
+                      go(parts[i].items[0].number - 1);
+                      H(true);
                     }}
-                  >
-                    <Highlighter size={15} /> Highlight selection
-                  </button>
-                )}
-                {draft.highlights.length > 0 && (
-                  <button onClick={() => change({ highlights: [] })}>Clear highlights</button>
-                )}
-                {section.text ? (
-                  <Text text={section.text} marks={draft.highlights} />
+                  />
+                ) : section.text ? (
+                  <p className="whitespace-pre-wrap">{section.text}</p>
                 ) : (
-                  <p>
-                    Listen to section {part + 1}. Read the questions before starting. The transcript
-                    is available after the exam.
-                  </p>
+                  <p>Listen to section {part + 1}. The transcript is available after the exam.</p>
                 )}
                 {section.table && (
                   <table>
@@ -693,6 +835,7 @@ export default function Exam() {
                     <Flag size={16} /> {flagged ? "Flagged" : "Flag"}
                   </button>
                 </div>
+                {m === "Reading" && <ReadingAid kind={q.kind} />}
                 <h3>{q.prompt}</h3>
                 {speaking && (
                   <Recorder
@@ -721,6 +864,7 @@ export default function Exam() {
                 {checked && (
                   <div className="answerNote">
                     Accepted: {q.keys.join(q.count > 1 ? " + " : " / ")}
+                    <p>{q.explanation}</p>
                     <p>{q.evidence}</p>
                   </div>
                 )}

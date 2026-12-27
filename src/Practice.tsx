@@ -1,3 +1,5 @@
+import WritingStudio from "./WritingStudio";
+import { bank } from "./writingBank";
 import Drills from "./Drills";
 import ExamLobby from "./ExamLobby";
 import { useEffect, useRef, useState } from "react";
@@ -52,6 +54,7 @@ export default function Practice({ path }: { path: string }) {
     running = useRef(false);
   const finish = (r: any) => {
     save({
+      ["timer:" + path]: 0,
       results: [r, ...(s.results || [])],
       [key]: [],
       resume: "",
@@ -406,7 +409,17 @@ export default function Practice({ path }: { path: string }) {
   if (!id || !Number.isInteger(n) || n < 0 || i < 0 || n >= (i === 1 ? writing.length : 3))
     return (
       <>
-        <h2>{skills[i] ? `${skills[i]} suite` : "All skills practice"}</h2>
+        {i === 1 && new URLSearchParams(location.search).has("evaluate") ? (
+          <>
+            <h2>Writing evaluator</h2>
+            <p>
+              Choose the task you answered, paste your draft and select “Submit for AI assessment”.
+              Estimates are for practice only.
+            </p>
+          </>
+        ) : (
+          <h2>{skills[i] ? `${skills[i]} suite` : "All skills practice"}</h2>
+        )}
         <Link className="panel row mb-5" to={"/mock-tests?module=" + (skills[i] || "Full")}>
           <div>
             <h3>{skills[i] ? `Full ${skills[i]} test` : "Full IELTS mock examination"}</h3>
@@ -438,10 +451,10 @@ export default function Practice({ path }: { path: string }) {
   const write = i === 1,
     listen = i === 2;
   const [title, text, ...pairs] = write
-    ? ([`Writing Task ${n < 10 ? 1 : 2}`, writing[n]] as [string, string])
+    ? ([`Writing Task ${bank[n].task} · ${bank[n].title}`, writing[n]] as [string, string])
     : passages[n + (listen ? 3 : 0)];
   const questions = write
-      ? [`Write at least ${n < 10 ? 150 : 250} words.`]
+      ? [`Write at least ${bank[n].task === 1 ? 150 : 250} words.`]
       : pairs.map((x) => x[0]),
     keys = pairs.map((x) => x[1]);
   function submit(ai = false) {
@@ -452,6 +465,7 @@ export default function Practice({ path }: { path: string }) {
       questions,
       keys,
       answers,
+      ...(write ? { writingId: n } : {}),
       skill: skills[i],
       mode: "Practice",
       date: Date.now(),
@@ -465,6 +479,7 @@ export default function Practice({ path }: { path: string }) {
       );
     else finish(r);
   }
+  if (write) return <WritingStudio id={n} submit={submit} busy={busy} error={error} />;
   return (
     <>
       <h2>{title}</h2>Practice · Self-paced · Draft autosave
@@ -512,9 +527,9 @@ export default function Practice({ path }: { path: string }) {
           </button>
         </section>
         <section>
-          {!write && "Use ONE WORD from the material."}
+          Use ONE WORD from the material.
           {questions.map((q, j) => {
-            const Field = write ? "textarea" : "input";
+            const Field = "input";
             return (
               <label key={q}>
                 {q}
@@ -529,15 +544,9 @@ export default function Practice({ path }: { path: string }) {
               </label>
             );
           })}
-          {write && <p>{answers[0]?.trim().split(/\s+/).filter(Boolean).length || 0} words</p>}
           <button disabled={busy} className="btn" onClick={() => submit()}>
             Submit
-          </button>{" "}
-          {write && (
-            <button disabled={busy || !answers[0]} onClick={() => submit(true)}>
-              {busy ? "Assessing…" : "Submit for AI assessment"}
-            </button>
-          )}
+          </button>
           {warning}
         </section>
       </div>

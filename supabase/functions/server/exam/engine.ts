@@ -1,3 +1,4 @@
+import { reason } from "./reasons.ts";
 import {
   academic,
   general,
@@ -93,7 +94,15 @@ export function correct(q: Item, v: string) {
     ? q.keys.some((k) => norm(k) === norm(v))
     : q.keys.slice().sort().join("|") === v.split("|").sort().join("|");
 }
+export type Annotation = {
+  part: number;
+  start: number;
+  end: number;
+  color: "gold" | "mint" | "sky";
+  note: string;
+};
 export type Draft = {
+  annotations?: Annotation[];
   answers: string[];
   flags: number[];
   visited: number[];
@@ -108,6 +117,14 @@ type Result = {
   score: number | null;
   band: number | null;
   feedback?: string;
+  criteria?: number[][];
+  edits?: {
+    task: number;
+    original: string;
+    issue: string;
+    correction: string;
+    alternative: string;
+  }[];
 };
 export type Exam = {
   template: "river-1";
@@ -170,6 +187,29 @@ export function update(e: Exam, d: Draft, now: number) {
     !d.highlights.every((s) => typeof s === "string" && s.length <= 400)
   )
     throw Error("Invalid answers");
+  const annotations = d.annotations;
+  if (annotations !== undefined) {
+    if (current(e) !== "Reading" || !Array.isArray(annotations) || annotations.length > 60)
+      throw Error("Invalid annotations");
+    const passages = sections("Reading", e.academic, e.edition ?? 1);
+    for (const a of annotations) {
+      if (
+        !a ||
+        !Number.isInteger(a.part) ||
+        !passages[a.part] ||
+        !Number.isInteger(a.start) ||
+        !Number.isInteger(a.end) ||
+        a.start < 0 ||
+        a.end <= a.start ||
+        a.end - a.start > 400 ||
+        a.end > passages[a.part].text.length ||
+        !["gold", "mint", "sky"].includes(a.color) ||
+        typeof a.note !== "string" ||
+        a.note.length > 500
+      )
+        throw Error("Invalid annotation");
+    }
+  }
   d.answers.forEach((v, i) => {
     const q = questions[i];
     if (typeof v !== "string" || v.length > (q.kind === "Response" ? 14000 : 120))
@@ -190,6 +230,17 @@ export function update(e: Exam, d: Draft, now: number) {
     flags: d.flags,
     visited: d.visited,
     highlights: d.highlights,
+    ...(annotations
+      ? {
+          annotations: annotations.map(({ part, start, end, color, note }) => ({
+            part,
+            start,
+            end,
+            color,
+            note,
+          })),
+        }
+      : {}),
   };
 }
 export function finish(e: Exam, now: number) {
@@ -219,7 +270,13 @@ function paper(m: Module, a: boolean, reveal: boolean, edition: number) {
     items: p.items.map(({ keys, ref, ...q }) => ({
       ...q,
       number: ++n,
-      ...(reveal ? { keys, evidence: p.text.split("\n")[ref - 1] } : {}),
+      ...(reveal
+        ? {
+            keys,
+            evidence: p.text.split("\n")[ref - 1],
+            explanation: m === "Listening" && edition === 1 ? undefined : reason(m, a, n),
+          }
+        : {}),
     })),
   }));
 }

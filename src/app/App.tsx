@@ -10,7 +10,7 @@ import AppImage from "../AppImage";
 import { StudySearch, SavePrompt } from "../Guest";
 import { guestState, saveGuest, hasGuestWork, transferGuest, discardGuest } from "../store";
 import Theme, { restoreTheme } from "../Theme";
-import { ChevronDown, PanelLeft, UserRound, Layers, Sparkles, ListChecks } from "lucide-react";
+import { ChevronDown, PanelLeft, UserRound, Layers, PenLine, Mic, ListChecks } from "lucide-react";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Public, info, Logo, lessons, skills, slugs, icons } from "../Public";
 import { ExpiredSession, api, ctx, account, session, remember, day } from "../store";
@@ -170,32 +170,70 @@ function Setup({ s, save }: { s: any; save: any }) {
     </div>
   );
 }
-const menu = [
-  ["dashboard", "Overview", "হোম", House],
-  ["practice", "Practice", "অনুশীলন", GraduationCap],
-  ["study-plan", "Study Plan", "পড়ার পরিকল্পনা", CalendarDays],
-  ["progress", "Progress", "অগ্রগতি", ChartColumn],
-  ["mock-tests", "Mock Tests", "মক টেস্ট", ClipboardList],
-  ...slugs.map((x, i) => [
-    x === "speaking" ? x : "practice/" + x,
-    skills[i],
-    ["পঠন", "লেখা", "শ্রবণ", "কথা বলা"][i],
-    icons[i],
-  ]),
-  ["ai-tutor", "AI Tutor", "এআই শিক্ষক", MessageCircle],
-  ["ai-tutor?tool=questions", "Question Generator", "প্রশ্ন তৈরি", ListChecks],
-  ["ai-tutor?tool=cue", "AI Cue Cards", "এআই কিউ কার্ড", Sparkles],
-  ["learn", "Learning Library", "পাঠাগার", Library],
-  ["vocabulary", "Vocabulary", "শব্দভাণ্ডার", BookOpen],
-  ["grammar", "Grammar", "ব্যাকরণ", Languages],
-  ["speaking?cue=0", "Cue Cards", "কিউ কার্ড", Layers],
-  ["results", "Test History", "ইতিহাস", History],
-  ["achievements", "Achievements", "অর্জন", Trophy],
-  ["bookmarks", "Bookmarks", "বুকমার্ক", BookMarked],
-  ["notes", "Notes", "নোট", Notebook],
-
-  ["settings", "Settings", "সেটিংস", Settings],
-] as any[];
+const groups = [
+  [
+    "Overview",
+    "পড়াশোনা",
+    [
+      ["dashboard", "Dashboard", "হোম", House],
+      ["study-plan", "Study planner", "পড়ার পরিকল্পনা", CalendarDays],
+    ],
+  ],
+  [
+    "Practice",
+    "দক্ষতা",
+    [
+      ...[0, 2, 1, 3].map((i) => [
+        i === 3 ? "speaking" : "practice/" + slugs[i],
+        skills[i],
+        ["পঠন", "লেখা", "শ্রবণ", "কথা বলা"][i],
+        icons[i],
+      ]),
+      ["mock-tests", "Full mock test", "মক টেস্ট", ClipboardList],
+      ["practice", "All drills", "অনুশীলন", GraduationCap],
+    ],
+  ],
+  [
+    "AI tools",
+    "এআই",
+    [
+      ["ai-tutor", "AI Tutor", "এআই শিক্ষক", MessageCircle],
+      ["practice/writing?evaluate=1", "Writing evaluator", "লেখা মূল্যায়ন", PenLine],
+      ["speaking?examiner=1", "Speaking examiner", "কথা মূল্যায়ন", Mic],
+      ["ai-tutor?tool=questions", "Question generator", "প্রশ্ন তৈরি", ListChecks],
+    ],
+  ],
+  [
+    "Resources",
+    "শিক্ষা",
+    [
+      ["speaking?cue=0", "Cue cards", "কিউ কার্ড", Layers],
+      ["vocabulary", "Vocabulary", "শব্দভাণ্ডার", BookOpen],
+      ["grammar", "Grammar", "ব্যাকরণ", Languages],
+      ["learn", "Resource library", "পাঠাগার", Library],
+    ],
+  ],
+  [
+    "Progress",
+    "অগ্রগতি",
+    [
+      ["results", "Results & history", "ইতিহাস", History],
+      ["progress", "Analytics", "অগ্রগতি", ChartColumn],
+      ["achievements", "Achievements", "অর্জন", Trophy],
+      ["bookmarks", "Bookmarks", "বুকমার্ক", BookMarked],
+      ["notes", "Notes", "নোট", Notebook],
+    ],
+  ],
+  [
+    "Account",
+    "অ্যাকাউন্ট",
+    [
+      ["settings", "Settings", "সেটিংস", Settings],
+      ["profile", "Profile", "প্রোফাইল", UserRound],
+    ],
+  ],
+] as [string, string, [string, string, string, typeof House][]][];
+const menu = groups.flatMap((g) => g[2]);
 function Loading() {
   return (
     <article className="loading" role="status">
@@ -226,7 +264,7 @@ function Workspace({ path }: { path: string }) {
   useEffect(() => {
     M(false);
     menuOpen(false);
-  }, [path]);
+  }, [path, search]);
   useEffect(() => {
     if (!more && !accountOpen) return;
     const close = (e: KeyboardEvent) => {
@@ -235,8 +273,17 @@ function Workspace({ path }: { path: string }) {
         menuOpen(false);
       }
     };
+    function outside(e: PointerEvent) {
+      if (!(e.target instanceof Element)) return;
+      if (!e.target.closest(".accountControl")) menuOpen(false);
+      if (!e.target.closest("aside,.mobile")) M(false);
+    }
+    window.addEventListener("pointerdown", outside);
     window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
+    return () => {
+      window.removeEventListener("pointerdown", outside);
+      window.removeEventListener("keydown", close);
+    };
   }, [more, accountOpen]);
   useEffect(() => {
     let live = true;
@@ -469,27 +516,31 @@ function Workspace({ path }: { path: string }) {
             <>
               <aside className={more ? "expanded" : ""}>
                 <Logo />
-                {[0, 5, 9, 12, 16].map((start, j) => {
-                  const hidden = closed.includes(start);
+                {groups.map(([title, bengali, items], j) => {
+                  const hidden = closed.includes(j);
                   return (
-                    <div className="railGroup" key={start}>
+                    <div className="railGroup" key={title}>
                       <button
                         className="navLabel"
                         aria-expanded={!hidden}
                         onClick={() =>
-                          fold(hidden ? closed.filter((x) => x !== start) : [...closed, start])
+                          fold(hidden ? closed.filter((x) => x !== j) : [...closed, j])
                         }
                       >
-                        {
-                          (bn
-                            ? ["পড়াশোনা", "দক্ষতা", "এআই", "শিক্ষা", "ব্যক্তিগত"]
-                            : ["Overview", "IELTS practice", "AI tools", "Resources", "Personal"]
-                          )[j]
-                        }
+                        {bn ? bengali : title}
                         <ChevronDown size={14} />
                       </button>
                       <div className={hidden ? "folded" : ""}>
-                        {links.slice(start, [5, 9, 12, 16, menu.length][j])}
+                        {items.map((item) =>
+                          item[0] === "profile" && data.guest ? (
+                            <Link key="login" to="/login" title="Sign in">
+                              <UserRound size={18} />
+                              <span>Sign in</span>
+                            </Link>
+                          ) : (
+                            links[menu.indexOf(item)]
+                          ),
+                        )}
                       </div>
                     </div>
                   );
@@ -504,7 +555,7 @@ function Workspace({ path }: { path: string }) {
                 )}
               </aside>
               <div className="mobile">
-                {links.slice(0, 4)}
+                {[links[0], links[7], links[1], links[17]]}
                 <button aria-expanded={more} onClick={() => M(!more)}>
                   <Ellipsis />
                   More
@@ -553,6 +604,27 @@ function Workspace({ path }: { path: string }) {
                       </Link>
                       <div
                         className="accountControl"
+                        onKeyDown={(e) => {
+                          const parent = e.currentTarget;
+                          if (e.key === "Escape") parent.querySelector("button")?.focus();
+                          if (!["ArrowUp", "ArrowDown"].includes(e.key)) return;
+                          e.preventDefault();
+                          menuOpen(true);
+                          const delta = e.key === "ArrowDown" ? 1 : -1;
+                          requestAnimationFrame(() => {
+                            const items = Array.from(
+                              parent.querySelectorAll<HTMLElement>("div>a,div>button"),
+                            );
+                            const i = items.indexOf(document.activeElement as HTMLElement);
+                            items[
+                              i === -1
+                                ? delta > 0
+                                  ? 0
+                                  : items.length - 1
+                                : (i + delta + items.length) % items.length
+                            ]?.focus();
+                          });
+                        }}
                         onBlur={(e) => {
                           if (!e.currentTarget.contains(e.relatedTarget)) menuOpen(false);
                         }}

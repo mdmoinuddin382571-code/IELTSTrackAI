@@ -697,3 +697,139 @@
     padding: 0;
   }
 }
+.noteTools {
+  position: sticky;
+  top: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  background: var(--surface);
+  padding: 8px 0;
+  font-size: 13px;
+  z-index: 1;
+}
+.noteTools select {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  font-size: 13px;
+  padding: 7px;
+}
+.noteTools button,
+.notesList button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  color: var(--blue);
+  font-weight: 600;
+  text-align: left;
+}
+.notesList {
+  padding: 12px;
+  max-height: 260px;
+  overflow: auto;
+  background: var(--canvas);
+  border-radius: 12px;
+  font-size: 14px;
+}
+.notesList textarea {
+  min-height: 58px;
+  margin: 4px 0;
+}
+.passageBody {
+  white-space: pre-line;
+  line-height: 1.9;
+  margin: 14px 0;
+}
+.passageBody mark {
+  cursor: pointer;
+  border-radius: 3px;
+  color: #152941;
+}
+[data-mark="gold"] {
+  background: #ffe894;
+}
+[data-mark="mint"] {
+  background: #9ef3cc;
+}
+[data-mark="sky"] {
+  background: #a9d8ff;
+}
+.noteTools [data-mark] {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.noteTools [aria-pressed="true"] {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.examReport audio {
+  width: 100%;
+  margin: 12px 0;
+}
+.paraNo::before {
+  content: attr(data-number) ". ";
+  color: var(--blue);
+}
+.readingAid {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  padding: 16px;
+  margin-block: 15px;
+  font-size: 15px;
+}
+.readingAid svg {
+  max-width: 100%;
+  height: auto;
+}
+.readingAid td {
+  padding: 7px;
+}
+.readingAid li {
+  margin-block: 6px;
+}
+.reviewActions {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-weight: 600;
+  color: var(--blue);
+  font-size: 14px;
+  margin-block: 16px;
+}
+.examReport blockquote {
+  border-left: 3px solid var(--blue);
+  padding: 10px 16px;
+  overflow-wrap: anywhere;
+}
+.examReport .answerNote {
+  overflow-wrap: anywhere;
+}
+.reviewScores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.reviewScores section {
+  background: var(--canvas);
+  padding: 16px;
+  border-radius: 12px;
+}
+.reviewScores .row {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.examCounts {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (max-width: 1100px) {
+  .examCounts {
+    display: none;
+  }
+}

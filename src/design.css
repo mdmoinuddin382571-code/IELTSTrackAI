@@ -1929,3 +1929,50 @@ footer {
   font-weight: 600;
   font-size: 14px;
 }
+.workspace aside .railGroup .navLabel {
+  letter-spacing: 0.11em;
+  font-size: 10px;
+  margin: 9px 0 2px;
+  padding: 6px 12px;
+  color: var(--muted);
+}
+.railGroup .navLabel svg,
+.workspace aside a {
+  transition:
+    color 0.15s,
+    background 0.15s,
+    transform 0.15s;
+}
+.workspace aside .railGroup a {
+  font-size: 13px;
+  min-height: 34px;
+  border-radius: 9px;
+  gap: 11px;
+  line-height: 1.35;
+}
+.railGroup a[href="/practice/reading"] svg {
+  color: var(--blue);
+}
+.railGroup a[href="/practice/listening"] svg {
+  color: light-dark(#078361, #4ddfb1);
+}
+.railGroup a[href^="/practice/writing"] svg {
+  color: light-dark(#bb5008, #ffaa65);
+}
+.railGroup a[href^="/speaking"] svg {
+  color: light-dark(#7b45bd, #c89bfe);
+}
+.workspace aside .railGroup a.chosen {
+  background: light-dark(#eaf1ff, #213854);
+  box-shadow: inset 3px 0 var(--blue);
+}
+.accountControl > div {
+  max-width: calc(100vw - 32px);
+  padding: 6px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.accountControl > div > :focus-visible {
+  background: var(--raised);
+  outline: 2px solid var(--blue);
+}

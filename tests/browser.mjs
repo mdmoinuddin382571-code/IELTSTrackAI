@@ -96,6 +96,19 @@ try {
   await p.getByLabel("Search drills").fill("journey");
   await p.getByText("Use prompt", { exact: false }).click();
   assert.equal(await p.getByLabel("Topic", { exact: true }).inputValue(), "a journey");
+  const routes = await p
+    .locator("aside .railGroup a")
+    .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+  assert.equal(routes.length, 23);
+  for (const href of routes) {
+    await p.locator(`aside .railGroup a[href="${href}"]`).click();
+    await p.waitForURL("https://ielts.test" + href);
+    if (href !== "/login") await p.locator('aside .railGroup a[aria-current="page"]').waitFor();
+    assert(
+      !/404 · Page not found|Unable to load this page/.test(await p.locator("body").innerText()),
+      href,
+    );
+  }
   assert.deepEqual(errors, []);
   console.log("Chromium fixture passed");
 } finally {

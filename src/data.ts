@@ -42,30 +42,7 @@ export const passages = [
     ["Where will they meet?", "bridge"],
   ],
 ] as [string, string, ...[string, string][]][];
-export const writing = [
-  "Library visits (thousands)|2010: 32, 2015: 41, 2020: 29, 2025: 55",
-  "Cycling to work (%)|City A: 14, City B: 22, City C: 7",
-  "Household spending (%)|Rent: 38, food: 24, travel: 16, other: 22",
-  "Graduation rates (%)|Arts: 2010 74, 2020 82; Science: 2010 80, 2020 89",
-  "Water use (litres per day)|January: 140, June: 210, December: 135",
-]
-  .map((s) => s.replace("|", "\n") + "\nSummarise the data and make relevant comparisons.")
-  .concat(
-    [
-      "Your flat needs repairs. Describe the damage to your landlord, explain its impact and request action.",
-      "Invite a friend to visit. Describe your town, suggest activities and propose dates.",
-      "Ask your manager for study leave. Explain the course, benefits and work arrangements.",
-      "Complain to a shop about a faulty appliance. Give purchase details, explain the fault and request a solution.",
-      "Thank a neighbour for helping you move. Explain what helped most and invite them for dinner.",
-    ].map((s) => "Write a letter. " + s),
-    [
-      "Should city centres be car-free? Give your opinion.",
-      "Some prefer online university courses; others favour classrooms. Discuss both views and give your opinion.",
-      "What are the advantages and disadvantages of remote work?",
-      "Why is food waste increasing and what can be done?",
-      "Why do people move abroad? How does migration affect families?",
-    ],
-  );
+export { writing } from "./writingBank.ts";
 export const topics =
   "home,family,studies,work,hometown,hobbies,technology,food,travel,weather,shopping,music,advertising,daily routines,sport,books,photography,public transport,parks,festivals".split(
     ",",

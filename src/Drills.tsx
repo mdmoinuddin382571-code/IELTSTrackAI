@@ -1,3 +1,4 @@
+import { bank } from "./writingBank";
 import { useState } from "react";
 import { Bookmark, LayoutGrid, List } from "lucide-react";
 import { Link } from "react-router";
@@ -61,6 +62,8 @@ export default function Drills({
   const { s, save } = useStudent();
   const [topic, setTopic] = useState(""),
     [level, setLevel] = useState("");
+  const [track, setTrack] = useState(s.type || "Academic"),
+    [task, setTask] = useState(0);
   const [filter, setFilter] = useState("All drills");
   const [query, search] = useState("");
   const [list, toggle] = useState(false);
@@ -77,9 +80,13 @@ export default function Drills({
         title,
         skill: 1,
         id,
-        format: id < 10 ? "Task 1 · 20 min" : "Task 2 · 40 min",
+        format: `Task ${bank[id].task} · ${bank[id].category} · ${bank[id].task * 20} min`,
       }))
-      .filter((x) => x.id >= 10 || (s.type === "Academic" ? x.id < 5 : x.id >= 5)),
+      .filter(
+        (x) =>
+          (bank[x.id].track === "Both" || bank[x.id].track === track) &&
+          (!task || bank[x.id].task === task),
+      ),
     ...cue.map((topic, id) => ({
       title: `Describe ${topic}`,
       skill: 3,
@@ -119,11 +126,38 @@ export default function Drills({
     .filter(
       (x) =>
         (filter === "All drills" || (filter === "Saved" ? s[x.saved] : x.status === filter)) &&
-        `${x.title} ${x.format}`.toLowerCase().includes(query.trim().toLowerCase()),
+        `${x.title} ${x.format} ${x.skill === 1 ? bank[x.id].title : ""}`
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
     );
   return (
     <section className="drills">
       <h3>{skill === 3 ? "Speaking cue cards" : "Short drills · not full tests"}</h3>
+      {skill === 1 && (
+        <div className="cueFilters">
+          <select
+            aria-label="Writing track"
+            value={track}
+            onChange={(e) => {
+              setTrack(e.target.value);
+              show(24);
+            }}
+          >
+            <option>Academic</option>
+            <option>General Training</option>
+          </select>
+          {["All tasks", "Task 1", "Task 2"].map((label, i) => (
+            <button
+              key={label}
+              className={"btn small " + (task === i ? "" : "light")}
+              aria-pressed={task === i}
+              onClick={() => setTask(i)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="drillTools">
         <input
           type="search"
@@ -179,7 +213,7 @@ export default function Drills({
       )}
       <p role="status">
         {items.length
-          ? `${items.length} ${items.length === 1 ? "drill" : "drills"} · ${s.type}`
+          ? `${items.length} ${items.length === 1 ? "drill" : "drills"} · ${track}`
           : "No matching drills. Try another filter."}
       </p>
       <div className={list ? "grid gap-3" : "cards"}>
@@ -198,7 +232,7 @@ export default function Drills({
                   <Bookmark size={19} fill={s[x.saved] ? "currentColor" : "none"} />
                 </button>
               </div>
-              <h3>{x.title.split("\n")[0]}</h3>
+              <h3>{x.skill === 1 ? bank[x.id].title : x.title.split("\n")[0]}</h3>
               <div className="row flex-wrap">
                 <small>{x.status}</small>
                 {choose ? (

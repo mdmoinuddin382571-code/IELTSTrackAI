@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { authPages, protectedPath, canonical, destination } from "../src/routes.ts";
 import { readFileSync } from "node:fs";
 const rewrite = new RegExp("^" + JSON.parse(readFileSync("vercel.json")).rewrites[0].source + "$");
-for (const path of "dashboard dashboard/progress dashboard/study-plan practice practice/reading practice/writing practice/listening practice/speaking mock-tests ai-tutor learning-library vocabulary grammar achievements settings profile login register forgot-password mock-tests/session/exam mock-tests/0/session/current practice/writing/14".split(
+for (const path of "dashboard dashboard/progress dashboard/study-plan practice practice/reading practice/writing practice/listening practice/speaking mock-tests ai-tutor learning-library vocabulary grammar achievements settings profile login register forgot-password mock-tests/session/exam mock-tests/0/session/current practice/writing/14 practice/writing/43".split(
   " ",
 ))
   test(path, () => {
@@ -15,7 +15,7 @@ test("unknown routes and redirects", () => {
     "//example.org",
     "/login",
     "/dashboard/other",
-    "/practice/writing/15",
+    "/practice/writing/44",
     "/learn/-1",
     "/admin/sub",
     "/constructor",

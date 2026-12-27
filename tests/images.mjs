@@ -74,6 +74,8 @@ try {
     if (refresh) await page.reload();
     else await page.goto(`${origin}/${path}`);
     await page.locator(selector).first().waitFor();
+    // The workspace mounts before its lazy page. Do not count the temporary loading logo.
+    await page.locator(".workspace main .loading").waitFor({ state: "hidden" });
     assert.equal(new URL(page.url()).pathname, "/" + path);
     if (path === "welcome") {
       assert.equal(await page.locator(".portrait .learner").count(), 1);

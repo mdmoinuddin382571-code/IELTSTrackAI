@@ -173,6 +173,11 @@ try {
   await p.locator("[name=username]").fill("student");
   await p.locator("[name=password]").fill("fixture-only");
   await button("Sign In").click();
+  await button("Account menu").focus();
+  await p.keyboard.press("ArrowDown");
+  await p.locator('.accountControl a[href="/profile"]:focus').waitFor();
+  await p.keyboard.press("Escape");
+  await p.locator(".accountControl>div").waitFor({ state: "hidden" });
   await button("Account menu").click();
   await p.locator('.accountControl a[href="/results"]').click();
   await p

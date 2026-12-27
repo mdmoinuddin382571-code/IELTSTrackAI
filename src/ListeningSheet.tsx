@@ -2,7 +2,12 @@ import { useState } from "react";
 import { Flag, ArrowDown } from "lucide-react";
 import type { Draft } from "../supabase/functions/server/exam/engine";
 import type { Item } from "../supabase/functions/server/exam/bank";
-type Question = Omit<Item, "keys" | "ref"> & { number: number; keys?: string[]; evidence?: string };
+type Question = Omit<Item, "keys" | "ref"> & {
+  number: number;
+  keys?: string[];
+  evidence?: string;
+  explanation?: string;
+};
 const groups: [number, string][] = [
   [1, "Course enquiry"],
   [3, "Riverside Outdoor Centre · Booking form"],
@@ -131,6 +136,7 @@ export default function ListeningSheet({
           {checked.includes(i) && (
             <div className="answerNote">
               Accepted: {q.keys?.join(q.count > 1 ? " + " : " / ")}
+              <p>{q.explanation}</p>
               <p>{q.evidence}</p>
             </div>
           )}
