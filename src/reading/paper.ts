@@ -14,6 +14,11 @@ export const paragraphs = [
   `Not every experiment was equally successful. At the suggestion of a supplier, the council applied a pale coating to a small square. Its surface became markedly cooler in sunshine, just as the supplier predicted. Yet people sitting on benches at the edge of the square complained of glare, and a portable instrument recorded an increase in the radiation reaching a seated person from below. The coating had not destroyed the incoming energy; it had redirected more of it upwards. The same property might be entirely desirable on a roof overlooking no occupied space. To describe the material itself as either a success or a failure is to leave out half the story.`,
   `By the end of the programme, the town had accumulated enough measurements to produce a detailed map of afternoon surface temperatures. There was an understandable temptation to rank neighbourhoods by their colour on this map and direct funds to the hottest first. But a hot loading yard occupied for ten minutes each morning may present less of a problem than a moderately warm bedroom occupied throughout the night. The map should prompt questions about who is present, for how long and with what freedom to move. It cannot supply those answers by itself.`,
   `There is a lesson here for towns with much smaller research budgets. They need not postpone action until they have reproduced every measurement made in Port Arden. They might begin by asking where people already choose to stand, which journeys they cannot avoid and when discomfort interferes with sleep. Such observations are not a substitute for instruments. They are a means of deciding where to put them and what changes to look for afterwards. The delivery workers behind the fish market had, in effect, identified a useful comparison long before anyone thought to draw a map.`,
+  `What happened when a neighbouring borough tried to put this advice into practice is instructive. West Quay, on the opposite bank of the estuary, could afford only six recording devices. Its public health nurse initially proposed lending one to each of six households for the entire summer. A tenants’ committee suggested a different arrangement. Two devices would remain in fixed positions, one in the courtyard of a housing block and one on its roof. The others would circulate among households, spending a week in each bedroom. The fixed pair would provide a continuous record against which the shorter observations might be interpreted. A bedroom measured during a heatwave would no longer be compared directly with another measured during a spell of rain.`,
+  `The arrangement made it possible to involve more families, but it did not make the sample representative. Invitations had been distributed through the tenants’ committee, which met on weekday evenings. Workers on late shifts were conspicuously absent from its meetings. Some slept through the hottest hours of the afternoon and were therefore exposed to conditions quite unlike those experienced by their neighbours at night. It was only when a cleaner asked why the questionnaire assumed that everybody went to bed after dark that the omission came to light. The borough subsequently recruited through workplaces as well as residential associations. No additional instrument was needed to uncover the gap in the original survey.`,
+  `Nor were the figures altogether independent of the exercise that produced them. The devices had a small screen displaying the current temperature. Several participants reported that they had begun to close their curtains before leaving for work because they had seen how rapidly the reading rose on sunny mornings. In a second round the screens were covered, although the instruments continued to record. This removed one immediate prompt to action, but it could hardly make people forget what they had already learnt. For a researcher trying to establish how hot the rooms would ordinarily become, such changes were a nuisance. For a nurse hoping to reduce exposure, they were among the more promising results of the project.`,
+  `The borough faced a similar choice of perspective when it came to sharing the results. A street plan with a coloured dot for every bedroom would have been easy to understand. In a small block, however, the position of a dot could identify a particular household. Residents were understandably reluctant to advertise the hours at which their homes were unoccupied. The published version therefore grouped rooms by the direction in which their windows faced and by their position above or below the top floor. This protected the participating families while retaining information useful to an architect. What it could no longer show was whether a cluster of uncomfortable rooms lay beside a particular stretch of unshaded pavement.`,
+  `These compromises matter when a successful scheme is offered to other towns as a model. A housing officer interested in deciding which windows to screen might reasonably prefer the grouped results. A highways engineer deciding where to widen a pavement for trees would need a different account of the very same rooms. Neither professional would be well served by a league table of average temperatures for entire towns. Averages have their uses in tracking long-term changes, but they are remarkably poor guides to the experience of somebody whose route to work, shift pattern or tenancy leaves little room for choice. The first question to ask of a proposed measurement is therefore not how precise it will be, but which decision it might enable somebody to make.`,
 ];
 export const parts = [0, 13, 26, 40],
   levels = ["Easy", "Medium", "Hard"];
@@ -24,6 +29,7 @@ export type Group = {
   options: string[];
   limit: number;
   count: number;
+  numberAllowed?: boolean;
 };
 function group(
   kind: string,
@@ -36,7 +42,7 @@ function group(
   return { kind, instruction, prompts, options, limit, count };
 }
 const names = ["Ines Costa", "Felix Lam", "Mara Dey"];
-export const groups = [
+const original = [
   group(
     "True / False / Not Given",
     "Choose True if the statement agrees with the passage, False if it contradicts it, or Not Given if the information is absent.",
@@ -195,10 +201,101 @@ export const groups = [
     2,
   ),
 ];
-export const questions = groups.flatMap((g) => g.prompts.map((prompt) => ({ ...g, prompt })));
 export const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
-export const complete = (i: number, v: string) =>
-  !!v.trim() &&
-  (questions[i].limit
-    ? words(v) <= questions[i].limit
-    : v.split("|").length === questions[i].count);
+export function compile(id: string, groups: Group[]) {
+  return groups
+    .flatMap((g, groupIndex) =>
+      g.prompts.map((prompt, j) => ({ ...g, prompt, groupIndex, first: j === 0 })),
+    )
+    .map((q, i) => ({
+      ...q,
+      number: i + 1,
+      id: `${id}-${i + 1}`,
+      difficulty: levels[i < 13 ? 0 : i < 26 ? 1 : 2],
+    }));
+}
+export const legacy = compile("streets-v1", original);
+export const groups = structuredClone(original);
+groups[0].instruction = `Do the following statements agree with the information given in the reading passage?
+TRUE — the statement agrees with the information.
+FALSE — the statement contradicts the information.
+NOT GIVEN — the passage does not provide this information.`;
+groups[4].instruction =
+  "Match each finding with the correct researcher, A–C. You may use any letter more than once.";
+groups[5].instruction =
+  "Which paragraph contains each detail? Choose A–S. You may use a letter more than once.";
+groups[10].instruction = "Complete the summary using ONE WORD ONLY from the passage for each gap.";
+groups[11].instruction = `Do the following statements agree with the views of the writer?
+YES — agrees with the writer’s view.
+NO — contradicts the writer’s view.
+NOT GIVEN — the writer expresses no view on this.`;
+groups[11].prompts[1] =
+  "A change in participant behaviour could hinder one investigation while serving a different public health purpose.";
+groups[11].prompts[2] =
+  "The writer considers the cost of covering the screens in West Quay to have been excessive.";
+groups[12].instruction = "Choose the correct letter, A, B, C or D.";
+groups[13].instruction = "Choose TWO letters, A–E. Both selections are needed for one mark.";
+groups[9].prompts.pop();
+groups.splice(
+  10,
+  0,
+  group(
+    "Choose a title",
+    "Choose the best title, A–D, for the section covering paragraphs O–S.",
+    ["Which title best captures the argument of the West Quay section?"],
+    [
+      "Why larger surveys always give better answers",
+      "Designing measurements around people and decisions",
+      "The case for publishing exact household locations",
+      "Eliminating all bias through better technology",
+    ],
+  ),
+);
+// Retain the original response strings so earlier drafts still resolve.
+groups[11].prompts.pop();
+groups.splice(
+  12,
+  0,
+  group(
+    "Summary completion",
+    "Select the word from the list that completes the final statement.",
+    ["The writer suggests that an isolated ___ could benefit from the same effect."],
+    ["square", "bench", "roof", "window", "yard"],
+  ),
+);
+groups[2].prompts.splice(1);
+groups[2].instruction = "Choose NO MORE THAN TWO WORDS from the passage.";
+groups.splice(3, 0, {
+  ...group(
+    "Note completion",
+    "Choose ONE WORD AND/OR A NUMBER from the passage. Include the unit; numbers may be written as words or digits.",
+    ["Height above ground: ___", "Time between readings: ___"],
+    [],
+    1,
+  ),
+  numberAllowed: true,
+});
+export const questions = compile("streets-v2", groups);
+export type Question = (typeof questions)[number];
+export function validText(value: string, limit: number, numberAllowed = false) {
+  const tokens = value.trim().split(/\s+/).filter(Boolean);
+  const nums = tokens.filter((t) =>
+    /^(?:\d+(?:[.,]\d+)?|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$/i.test(
+      t,
+    ),
+  ).length;
+  return (
+    !!tokens.length &&
+    (numberAllowed ? nums <= 1 && tokens.length - nums <= limit : tokens.length <= limit)
+  );
+}
+export const complete = (i: number, v: string, q = questions[i]) => {
+  if (q.limit) return validText(v, q.limit, q.numberAllowed);
+  const picks = v.split("|");
+  return (
+    picks.length === q.count &&
+    new Set(picks).size === q.count &&
+    picks.every((k) => q.options.includes(k))
+  );
+};
+export const library = [{ id: "streets-v2", title, paragraphs, questions, parts, levels }];

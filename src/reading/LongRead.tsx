@@ -1,68 +1,179 @@
-import { useRef, useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link } from "react-router";
-import { ArrowLeft, Flag, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, Flag, Timer, GripVertical } from "lucide-react";
 import { useStudent } from "../store";
 import Theme from "../Theme";
 import Passage, { type Mark } from "./Passage";
-import { parts, questions, complete, levels, words, paragraphs } from "./paper";
+import { parts, levels, library, legacy, complete, type Question } from "./paper";
+import { Item } from "./Question";
 import type { Grade } from "./grade";
 import "./long.css";
-type Attempt = { answers: string[]; flags: number[]; marks: Mark[]; at: number; result?: Grade };
-const empty: Attempt = { answers: Array(40).fill(""), flags: [], marks: [], at: 0 };
+type Attempt = {
+  version?: string;
+  answers: string[];
+  flags: number[];
+  marks: Mark[];
+  at: number;
+  result?: Grade;
+  end?: number;
+  finished?: number;
+};
+const paper = library[0];
+const empty: Attempt = {
+  version: paper.id,
+  answers: Array(40).fill(""),
+  flags: [],
+  marks: [],
+  at: 0,
+};
+function Insights({ questions, result }: { questions: Question[]; result: Grade }) {
+  const groups = [...new Set(questions.map((q) => q.kind))]
+    .map((kind) => {
+      const ids = questions.filter((q) => q.kind === kind).map((q) => q.number - 1);
+      const correct = ids.filter((i) => result[i].correct).length;
+      return { kind, ids, correct, rate: correct / ids.length };
+    })
+    .sort((a, b) => a.rate - b.rate);
+  const low = groups[0],
+    high = groups[groups.length - 1];
+  return (
+    <details className="insights">
+      <summary>Accuracy by question type</summary>
+      {high.rate > 0 && (
+        <p>
+          Strongest: {high.kind} · {high.correct}/{high.ids.length}
+        </p>
+      )}
+      {low.rate < 1 && (
+        <p>
+          Focus on {low.kind}, especially Q{low.ids.find((i) => !result[i].correct)! + 1}.{" "}
+          {low.kind.startsWith("Matching")
+            ? "Underline the relationship rather than matching repeated words."
+            : low.kind.includes("Not Given")
+              ? "Separate direct contradictions from missing information."
+              : low.kind.includes("completion")
+                ? "Predict the missing word class and check the word limit."
+                : "Compare each possible answer with the evidence before choosing."}
+        </p>
+      )}
+      {groups.map((g) => (
+        <div key={g.kind} className="row">
+          <span>{g.kind}</span>
+          <b>
+            {g.correct}/{g.ids.length} · {Math.round(g.rate * 100)}%
+          </b>
+        </div>
+      ))}
+    </details>
+  );
+}
 export default function LongRead() {
-  const { s, save, guest } = useStudent(),
-    d: Attempt = s.longRead1 || empty,
-    { answers, flags, marks, at, result } = d;
-  const [source, toggle] = useState(false),
-    [review, show] = useState(!!result),
+  const { s, save, guest } = useStudent();
+  const current: Attempt = s.longRead1 || empty,
+    history: Attempt[] = s.readingHistory || [];
+  const [archive, open] = useState(-1),
+    [at, setAt] = useState(current.at),
+    [source, toggle] = useState(false),
+    [review, show] = useState(!!current.result),
     [busy, lock] = useState(false),
     [error, warn] = useState(""),
-    panel = useRef<HTMLElement>(null);
+    [filter, select] = useState("All"),
+    [width, resize] = useState(56),
+    [now, tick] = useState(Date.now),
+    panel = useRef<HTMLElement>(null),
+    pending = useRef(false);
+  const d = history[archive] || current,
+    { answers, flags, marks, result } = d,
+    questions = d.version ? paper.questions : legacy;
   const part = at < 13 ? 0 : at < 26 ? 1 : 2,
     first = parts[part],
     last = parts[part + 1],
-    answered = answers.filter((v, i) => complete(i, v)).length,
+    done = (i: number) => complete(i, answers[i], questions[i]),
+    answered = answers.filter((_, i) => done(i)).length,
     score = result?.filter((x) => x.correct).length || 0,
     blank = answers.filter((x) => !x.trim()).length;
+  const remaining = current.end ? Math.max(0, Math.ceil((current.end - now) / 1000)) : 0;
   function patch(p: Partial<Attempt>) {
-    save({ longRead1: { ...d, ...p } });
+    if (
+      pending.current ||
+      archive >= 0 ||
+      (current.end && !current.result && Date.now() >= current.end)
+    )
+      return;
+    save({ longRead1: { ...current, ...p } });
   }
-  function go(i: number) {
-    patch({ at: i });
+  function navigate(i: number) {
+    setAt(i);
     toggle(false);
     show(false);
     requestAnimationFrame(() => {
-      const node = document.getElementById("readQ" + i);
-      node?.scrollIntoView({ block: "start" });
-      node?.focus({ preventScroll: true });
+      const el = document.getElementById("readQ" + i);
+      el?.scrollIntoView({ block: "start" });
+      el?.focus({ preventScroll: true });
+      document
+        .querySelector(".numberStrip [aria-current]")
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
     });
   }
-  async function submit() {
-    if (!confirm("Submit all 40 answers? You cannot change them after submission.")) return;
+  function warning(from: number, to: number) {
+    const missed = answers.flatMap((_, i) => (i >= from && i < to && !done(i) ? [i + 1] : []));
+    return missed.length ? "Incomplete: " + missed.join(", ") + ". " : "";
+  }
+  function next(i: number) {
+    const msg = !result && i >= last ? warning(first, last) : "";
+    if (!msg || confirm(msg + "Continue to the next part?")) navigate(i);
+  }
+  async function submit(auto = false) {
+    if (
+      pending.current ||
+      current.result ||
+      (!auto && !confirm(warning(0, 40) + "Submit all 40 answers? This cannot be undone."))
+    )
+      return;
+    pending.current = true;
     lock(true);
     try {
-      const { grade } = await import("./grade");
-      patch({ result: grade(answers) });
+      const { grade, audit } = await import("./grade");
+      if (audit().length) throw Error();
+      const finished = {
+        ...current,
+        result: grade(current.answers, !current.version),
+        finished: Date.now(),
+      };
+      save({ longRead1: finished });
+      open(-1);
+      toggle(false);
+      show(true);
+      select("All");
       panel.current?.scrollTo(0, 0);
     } catch {
-      warn("Review could not load. Your draft is unchanged. Please retry.");
+      warn("Solutions unavailable. Your answers are preserved. Please retry.");
     } finally {
       lock(false);
+      pending.current = false;
     }
   }
-  function jump(i: number) {
-    const done = complete(i, answers[i]);
-    return (
-      <button
-        key={i}
-        aria-current={at === i ? "step" : undefined}
-        data-done={done}
-        aria-label={`Question ${i + 1}, ${done ? "answered" : "unanswered"}${flags.includes(i) ? ", flagged" : ""}`}
-        onClick={() => go(i)}
-      >
-        {i + 1}
-        {flags.includes(i) && <Flag size={10} />}
-      </button>
+  useEffect(() => {
+    if (!current.end || current.result) return;
+    const t = setInterval(() => tick(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [current.end, current.result]);
+  useEffect(() => {
+    if (current.end && !remaining && !current.result && !error) void submit(true);
+  }, [current.end, remaining, current.result, error]);
+  function summary() {
+    toggle(false);
+    show(true);
+    panel.current?.scrollTo(0, 0);
+  }
+  function status(i: number) {
+    return !answers[i].trim() ? "Unanswered" : result?.[i].correct ? "Correct" : "Incorrect";
+  }
+  function evidence(i: number) {
+    setAt(i);
+    if (innerWidth <= 800) toggle(true);
+    requestAnimationFrame(() =>
+      document.querySelector(".canonical [data-evidence]")?.scrollIntoView({ block: "center" }),
     );
   }
   return (
@@ -72,21 +183,56 @@ export default function LongRead() {
           <ArrowLeft size={17} /> Exit
         </Link>
         <b>
-          IELTS Track AI <span> / Reading practice</span>
+          IELTS Track AI{" "}
+          <span>
+            {" "}
+            / Reading practice · Part {part + 1}
+            <br />
+            {paper.title} · {answered}/40
+          </span>
         </b>
-        <small>{guest ? "This tab only" : "Account autosave"}</small>
+        {archive < 0 &&
+          !result &&
+          (current.end ? (
+            <strong className="clock">
+              <Timer size={16} />
+              {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}
+            </strong>
+          ) : (
+            <select
+              aria-label="Start timer"
+              value=""
+              onChange={(e) => {
+                tick(Date.now());
+                patch({ end: Date.now() + Number(e.target.value) * 60000 });
+              }}
+            >
+              <option value="" disabled>
+                Untimed
+              </option>
+              {[15, 30, 45, 60, 75, 90].map((m) => (
+                <option value={m} key={m}>
+                  Start {m} min
+                </option>
+              ))}
+            </select>
+          ))}
         <Theme />
-        <button
-          className="btn"
-          onClick={() => {
-            toggle(false);
-            show(!review);
-            panel.current?.scrollTo(0, 0);
-          }}
-        >
+        <button className="btn" onClick={() => (review ? show(false) : summary())}>
           {review ? "Return" : result ? "Results" : "Review"}
         </button>
       </div>
+      {error && (
+        <button
+          role="alert"
+          onClick={() => {
+            warn("");
+            void submit(true);
+          }}
+        >
+          {error}
+        </button>
+      )}
       <div className="readSwitch">
         <button aria-pressed={source} onClick={() => toggle(true)}>
           Passage
@@ -95,36 +241,103 @@ export default function LongRead() {
           Questions
         </button>
       </div>
-      <div className="longPanels">
-        <Passage marks={marks} save={(marks) => patch({ marks })} />
+      <div
+        className="longPanels"
+        style={{ gridTemplateColumns: `minmax(0,${width}fr) 14px minmax(0,${100 - width}fr)` }}
+        inert={busy}
+      >
+        <Passage
+          key={archive + ":" + (current.finished || 0)}
+          marks={marks}
+          evidence={!review ? result?.[at]?.evidence : undefined}
+          save={(marks) =>
+            archive < 0
+              ? patch({ marks })
+              : save({
+                  readingHistory: history.map((a, j) => (j === archive ? { ...a, marks } : a)),
+                })
+          }
+        />
+        <div
+          className="readHandle"
+          role="separator"
+          aria-label="Passage width"
+          aria-valuemin={40}
+          aria-valuemax={65}
+          aria-valuenow={width}
+          aria-orientation="vertical"
+          tabIndex={0}
+          onKeyDown={(e) =>
+            resize(
+              Math.max(
+                40,
+                Math.min(65, width + (e.key === "ArrowLeft" ? -2 : e.key === "ArrowRight" ? 2 : 0)),
+              ),
+            )
+          }
+          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId))
+              resize(Math.round(Math.max(40, Math.min(65, (e.clientX / innerWidth) * 100))));
+          }}
+        >
+          <GripVertical size={14} />
+        </div>
         <section
           className="longQs"
           ref={panel}
           onFocus={(e) => {
             const i = e.target.closest<HTMLElement>("[data-q]")?.dataset.q;
-            if (i !== undefined && +i !== at) patch({ at: +i });
+            if (i !== undefined) setAt(+i);
           }}
         >
           {review ? (
             <>
               <h2>{result ? "Reading results" : "Review answers"}</h2>
+              {!!history.length && (
+                <label>
+                  Practice history
+                  <select
+                    value={archive}
+                    onChange={(e) => {
+                      const n = +e.target.value;
+                      open(n);
+                      setAt((history[n] || current).at);
+                      select("All");
+                    }}
+                  >
+                    <option value={-1}>Current attempt</option>
+                    {history.map((a, i) => (
+                      <option key={i} value={i}>
+                        {a.finished ? new Date(a.finished).toLocaleString() : "Earlier attempt"} ·{" "}
+                        {a.result?.filter((r) => r.correct).length}/40
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {result && (
                 <>
                   <h2>
-                    {score}/40 ·{" "}
-                    {score < 4
-                      ? "Below band range"
-                      : "Estimated band " +
-                        (2 +
-                          [4, 6, 8, 10, 13, 15, 19, 23, 27, 30, 33, 35, 37, 39].filter(
-                            (x) => score >= x,
-                          ).length /
-                            2)}
+                    {score}/40 · {result.length ? Math.round(score * 2.5) : 0}%
                   </h2>
                   <p>
-                    Practice estimate only, not an official IELTS score. {score} correct ·{" "}
-                    {40 - blank - score} incorrect · {blank} unanswered
+                    {d.end && d.finished && d.finished >= d.end ? "Time expired · " : ""}
+                    {score} correct · {40 - blank - score} incorrect · {blank} unanswered. No
+                    official band conversion for this practice format.
                   </p>
+                  <button className="btn" onClick={() => navigate(0)}>
+                    View solutions &amp; review answers
+                  </button>
+                  <Insights questions={questions} result={result} />
+                  <label>
+                    Filter answers
+                    <select value={filter} onChange={(e) => select(e.target.value)}>
+                      {["All", "Correct", "Incorrect", "Unanswered"].map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                  </label>
                 </>
               )}
               <p>
@@ -139,41 +352,35 @@ export default function LongRead() {
                   </h3>
                   {answers.slice(parts[j], parts[j + 1]).map((v, k) => {
                     const i = parts[j] + k;
+                    if (result && filter !== "All" && filter !== status(i)) return null;
                     return (
-                      <button key={i} className="reviewLine" onClick={() => go(i)}>
+                      <button key={i} className="reviewLine" onClick={() => navigate(i)}>
                         {i + 1}. {v.replaceAll("|", " + ") || "Unanswered"}{" "}
                         {flags.includes(i) && " · Flagged"}{" "}
-                        {result
-                          ? result[i].correct
-                            ? " · Correct"
-                            : " · Review"
-                          : v && !complete(i, v)
-                            ? " · Incomplete"
-                            : ""}
+                        {result ? " · " + status(i) : v && !done(i) ? " · Incomplete" : ""}
                       </button>
                     );
                   })}
                 </div>
               ))}
-              {error && <p role="alert">{error}</p>}
-              {result ? (
-                <button
-                  className="btn"
-                  onClick={() => {
-                    if (confirm("Replace this attempt, including notes and results?")) {
-                      save({ longRead1: empty });
+              {archive < 0 &&
+                (result ? (
+                  <button
+                    className="btn"
+                    onClick={() => {
+                      save({ readingHistory: [current, ...history], longRead1: empty });
                       show(false);
+                      setAt(0);
                       panel.current?.scrollTo(0, 0);
-                    }
-                  }}
-                >
-                  Start again
-                </button>
-              ) : (
-                <button className="btn" disabled={busy} onClick={submit}>
-                  Submit test
-                </button>
-              )}
+                    }}
+                  >
+                    Start again
+                  </button>
+                ) : (
+                  <button className="btn" disabled={busy} onClick={() => submit()}>
+                    Submit test
+                  </button>
+                ))}
             </>
           ) : (
             <>
@@ -182,126 +389,39 @@ export default function LongRead() {
               </h2>
               <p>
                 Questions {first + 1}–{last} ·{" "}
-                {result ? "Answer review" : "One passage across all three parts"}
+                {result ? "Answer review" : "Single-passage practice, not a full mock"}
+                <br />
+                {guest
+                  ? "Guest · Sign in for permanent saving. Refresh ends this session."
+                  : "Account autosave"}
               </p>
               {questions.slice(first, last).map((q, j) => {
-                const i = first + j,
-                  v = answers[i],
-                  values = v ? v.split("|") : [],
-                  flag = flags.includes(i),
-                  r = result?.[i];
-                function write(x: string) {
-                  patch({ answers: answers.map((a, k) => (k === i ? x : a)), at: i });
-                }
+                const i = first + j;
                 return (
-                  <div key={i} tabIndex={-1} id={"readQ" + i} data-q={i}>
-                    {questions[i - 1]?.kind !== q.kind && (
-                      <div className="longGuide">
-                        <b>
-                          {q.kind} · {i + 1}
-                          {q.prompts.length > 1 ? "–" + (i + q.prompts.length) : ""}
-                        </b>
-                        <div>{q.instruction}</div>
-                      </div>
-                    )}
-                    <div className="readItem">
-                      <div>
-                        <b id={"label" + i}>
-                          {i + 1}. {q.prompt}
-                        </b>
-                        <button
-                          aria-label={"Flag question " + (i + 1)}
-                          aria-pressed={flag}
-                          onClick={() =>
-                            patch({
-                              at: i,
-                              flags: flag ? flags.filter((n) => n !== i) : [...flags, i],
-                            })
-                          }
-                        >
-                          <Flag size={17} fill={flag ? "currentColor" : "none"} />
-                        </button>
-                      </div>
-                      {r ? (
-                        <div className="readReason">
-                          <strong>
-                            {r.correct ? "Correct" : v ? "Incorrect" : "Unanswered"} ·{" "}
-                            {v.replaceAll("|", " + ")}
-                          </strong>
-                          <p>Answer: {r.key.replaceAll("|", " + ")}</p>
-                          {r.why}
-                          <details>
-                            <summary>Evidence · Paragraph {r.letter}</summary>
-                            {paragraphs[r.evidence]}
-                          </details>
-                        </div>
-                      ) : q.limit ? (
-                        <>
-                          <input
-                            aria-labelledby={"label" + i}
-                            autoComplete="off"
-                            maxLength={100}
-                            value={v}
-                            onChange={(e) => write(e.target.value)}
-                          />
-                          {words(v) > q.limit && (
-                            <small role="alert">
-                              Over the {q.limit}-word limit. This answer cannot earn a mark.
-                            </small>
-                          )}
-                        </>
-                      ) : q.kind.startsWith("Matching") ? (
-                        <select
-                          aria-labelledby={"label" + i}
-                          value={v}
-                          onChange={(e) => write(e.target.value)}
-                        >
-                          <option value="">Select a match</option>
-                          {q.options.map((o) => (
-                            <option key={o}>{o}</option>
-                          ))}
-                        </select>
-                      ) : (
-                        <fieldset aria-labelledby={"label" + i}>
-                          {q.options.map((o) => (
-                            <label key={o}>
-                              <input
-                                name={"answer" + i}
-                                type={q.count === 1 ? "radio" : "checkbox"}
-                                checked={values.includes(o)}
-                                disabled={q.count > 1 && values.length === 2 && !values.includes(o)}
-                                onChange={() =>
-                                  write(
-                                    q.count === 1
-                                      ? o
-                                      : (values.includes(o)
-                                          ? values.filter((x) => x !== o)
-                                          : [...values, o]
-                                        ).join("|"),
-                                  )
-                                }
-                              />
-                              {o}
-                            </label>
-                          ))}
-                        </fieldset>
-                      )}
-                    </div>
-                  </div>
+                  <Item
+                    key={q.id}
+                    q={q}
+                    v={answers[i]}
+                    r={result?.[i]}
+                    flag={flags.includes(i)}
+                    toggle={() =>
+                      patch({
+                        at: i,
+                        flags: flags.includes(i) ? flags.filter((n) => n !== i) : [...flags, i],
+                      })
+                    }
+                    write={(v) =>
+                      patch({ at: i, answers: answers.map((a, k) => (i === k ? v : a)) })
+                    }
+                    jump={() => evidence(i)}
+                  />
                 );
               })}
               <div className="row">
-                {part > 0 && <button onClick={() => go(parts[part - 1])}>← Previous part</button>}
-                <button
-                  className="btn"
-                  onClick={() => {
-                    if (part < 2) go(last);
-                    else {
-                      show(true);
-                      panel.current?.scrollTo(0, 0);
-                    }
-                  }}
-                >
+                {part > 0 && (
+                  <button onClick={() => navigate(parts[part - 1])}>← Previous part</button>
+                )}
+                <button className="btn" onClick={() => (part === 2 ? summary() : next(last))}>
                   {part === 2 ? "Review answers" : "Next part →"}
                 </button>
               </div>
@@ -317,27 +437,41 @@ export default function LongRead() {
           aria-label="Reading progress"
         />
         <div className="partStrip">
-          {levels.map((l, k) => (
-            <button key={l} aria-pressed={part === k} onClick={() => go(parts[k])}>
-              Part {k + 1} · {l}
-              <span>
-                {" "}
-                {parts[k] + 1}–{parts[k + 1]}
-              </span>
-            </button>
-          ))}
+          {levels.map((l, k) => {
+            const count = questions
+                .slice(parts[k], parts[k + 1])
+                .filter((q) => done(q.number - 1)).length,
+              total = parts[k + 1] - parts[k];
+            return (
+              <button key={l} aria-pressed={part === k} onClick={() => next(parts[k])}>
+                Part {k + 1} · {l}
+                <span>
+                  {" "}
+                  {parts[k] + 1}–{parts[k + 1]}
+                </span>{" "}
+                · {count}/{total}
+                <progress value={count} max={total} aria-label={"Part " + (k + 1)} />
+              </button>
+            );
+          })}
           <small>
             {answered}/40 complete · {blank} blank · {flags.length} flagged
           </small>
         </div>
         <div className="numberStrip">
-          <button aria-label="Previous question" disabled={!at} onClick={() => go(at - 1)}>
-            <ChevronLeft />
-          </button>
-          {answers.slice(first, last).map((_, i) => jump(first + i))}
-          <button aria-label="Next question" disabled={at === 39} onClick={() => go(at + 1)}>
-            <ChevronRight />
-          </button>
+          {answers.map((_, i) => (
+            <button
+              key={i}
+              aria-current={at === i ? "step" : undefined}
+              data-done={done(i)}
+              data-result={result ? status(i) : undefined}
+              aria-label={`Question ${i + 1}, ${result ? status(i) : done(i) ? "answered" : "unanswered"}${flags.includes(i) ? ", flagged" : ""}`}
+              onClick={() => next(i)}
+            >
+              {i + 1}
+              {flags.includes(i) && <Flag size={10} />}
+            </button>
+          ))}
         </div>
       </div>
     </div>

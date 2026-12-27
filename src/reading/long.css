@@ -358,3 +358,223 @@
 .longRead .numberStrip button[data-done="true"] {
   font-weight: 800;
 }
+.longBar {
+  min-height: 68px;
+  padding-block: 8px;
+}
+.longBar b {
+  line-height: 1.35;
+}
+.longBar b span {
+  font-weight: 500;
+  color: #d9e6ff;
+  font-size: 14px;
+}
+.longBar > select {
+  margin: 0;
+  width: auto;
+  max-width: 130px;
+  background: #223e62;
+  color: white;
+  border: 1px solid #96afce;
+  padding: 8px;
+  font-size: 14px;
+}
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  color: white;
+}
+.readHandle {
+  display: grid;
+  align-items: center;
+  background: var(--canvas);
+  cursor: col-resize;
+  touch-action: none;
+  color: var(--muted);
+}
+.readHandle:hover,
+.readHandle:focus-visible {
+  background: var(--raised);
+  color: var(--blue);
+}
+.longPanels > .longQs {
+  padding-inline: clamp(14px, 2vw, 36px);
+}
+.longGuide > div {
+  white-space: pre-line;
+}
+.longGuide ol,
+.insights,
+.readReason blockquote {
+  padding: 15px;
+  background: var(--surface);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  margin: 12px 0;
+}
+.longGuide li b {
+  display: inline-block;
+  min-width: 26px;
+  margin: 0;
+}
+.readItem input:not([type]) {
+  display: inline-block;
+  width: 9em;
+  max-width: 100%;
+  height: 38px;
+  margin: 4px 0;
+  padding: 6px;
+  font-weight: 500;
+}
+.readItem label {
+  min-height: 44px;
+}
+.readItem > div:first-child button {
+  min-width: 40px;
+  height: 40px;
+}
+.readItem table {
+  width: 100%;
+  font-size: 14px;
+  table-layout: fixed;
+  text-align: left;
+}
+.readItem :is(th, td) {
+  padding: 6px;
+  border: 1px solid var(--line);
+}
+.trench {
+  width: 100%;
+  max-height: 160px;
+  display: block;
+  margin-block: 15px;
+}
+.flowDown {
+  text-align: center;
+  color: var(--blue);
+  font-size: 24px;
+}
+.readReason .answerToggle {
+  color: var(--blue);
+  font-weight: 650;
+  width: auto;
+  border-radius: 5px;
+  margin: 6px 0;
+  min-height: 40px;
+}
+.insights summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.insights .row {
+  padding: 8px 0;
+  font-size: 14px;
+}
+.canonical [data-evidence] {
+  text-decoration: underline 3px light-dark(#00777c, #40d4ec);
+  text-underline-offset: 4px;
+}
+.canonical [data-note] {
+  border-bottom: 2px dotted #653184;
+}
+.canonical [data-note]:after {
+  content: "✎";
+  font: 14px sans-serif;
+}
+.longSource .inkTools {
+  gap: 6px;
+}
+.partStrip progress {
+  width: 100%;
+  display: block;
+  height: 5px;
+  accent-color: var(--blue);
+}
+.partStrip button {
+  min-height: 44px;
+}
+.numberStrip {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  max-width: 1080px;
+  margin: auto;
+  gap: 4px;
+}
+.numberStrip button {
+  min-width: 0;
+  height: 30px;
+  border-color: light-dark(#8290a2, #788faa);
+}
+.numberStrip [data-result="Incorrect"] {
+  border-bottom: 4px solid light-dark(#bd321f, #ff9989) !important;
+}
+.readFoot {
+  flex-shrink: 0;
+}
+.longRead .inkTools button:not([aria-pressed]) {
+  color: var(--ink);
+}
+.longRead button:disabled {
+  opacity: 0.55;
+}
+.canonical [data-letter]:before {
+  background: var(--surface);
+}
+@media (max-width: 800px) {
+  .readHandle {
+    display: none;
+  }
+  .longBar {
+    min-height: 54px;
+  }
+  .longBar b {
+    display: none;
+  }
+  .longBar {
+    justify-content: space-between;
+  }
+  .longBar > select {
+    font-size: 12px;
+    max-width: 92px;
+  }
+  .longBar .themePicker {
+    max-width: 80px;
+  }
+  .longBar .themePicker select {
+    max-width: 100%;
+  }
+  .partStrip button {
+    font-size: clamp(10px, 2.7vw, 13px);
+    padding: 2px;
+  }
+  .numberStrip {
+    display: flex;
+    justify-content: flex-start;
+  }
+  .numberStrip button {
+    min-width: 36px;
+    height: 36px;
+  }
+  .longSource .inkTools {
+    gap: 4px;
+  }
+  .inkTools button {
+    min-width: 29px;
+    height: 31px;
+  }
+  .longRead .longPanels > section {
+    min-width: 0;
+  }
+  .longBar .btn {
+    font-size: 12px;
+  }
+  .longRead .longQs h2 {
+    margin-top: 14px;
+  }
+  .longRead .longQs .row {
+    flex-wrap: wrap;
+  }
+}

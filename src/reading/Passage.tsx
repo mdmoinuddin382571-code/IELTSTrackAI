@@ -1,5 +1,5 @@
 import { useMemo, useEffect, useRef, useState } from "react";
-import { Check, NotebookPen, Trash2, X } from "lucide-react";
+import { Check, NotebookPen, Trash2, X, Undo2, Minus, Plus } from "lucide-react";
 import { paragraphs, title } from "./paper";
 const text = paragraphs.join("\n");
 const palette = {
@@ -18,7 +18,17 @@ const words = Array.from(text.matchAll(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/g
   end: m.index + m[0].length,
 }));
 const starts = [0, ...Array.from(text.matchAll(/\n/g), (m) => m.index + 1)];
-export default function Passage({ marks, save }: { marks: Mark[]; save: (marks: Mark[]) => void }) {
+export default function Passage({
+  marks,
+  save,
+  evidence,
+}: {
+  marks: Mark[];
+  evidence?: number;
+  save: (marks: Mark[]) => void;
+}) {
+  const [font, size] = useState(19),
+    [history, record] = useState<Mark[][]>([]);
   const root = useRef<HTMLDivElement>(null),
     [color, pick] = useState<Color>("Yellow"),
     [notes, show] = useState(false),
@@ -43,8 +53,14 @@ export default function Passage({ marks, save }: { marks: Mark[]; save: (marks: 
       before.setEnd(range.startContainer, range.startOffset);
       const start = before.toString().length,
         end = start + range.toString().length;
-      if (text.slice(start, end).trim())
-        offer({ start, end }, range.getClientRects()[0] || range.getBoundingClientRect());
+      if (text.slice(start, end).trim()) {
+        const first = words.find((w) => w.start <= start && start < w.end),
+          last = words.find((w) => w.start < end && end <= w.end);
+        offer(
+          { start: first?.start ?? start, end: last?.end ?? end },
+          range.getClientRects()[0] || range.getBoundingClientRect(),
+        );
+      }
     }
     function close(e: KeyboardEvent) {
       if (e.key === "Escape") {
@@ -67,7 +83,8 @@ export default function Passage({ marks, save }: { marks: Mark[]; save: (marks: 
     };
   }, []);
   const index = marks.findIndex((a) => a.start === target?.start && a.end === target.end);
-  function update(next: Mark[]) {
+  function update(next: Mark[], undo = false) {
+    record((h) => (undo ? h.slice(0, -1) : [...h.slice(-29), marks]));
     if (document.activeElement?.closest(".inkPopup")) root.current?.focus({ preventScroll: true });
     save(next);
     set(undefined);
@@ -120,6 +137,13 @@ export default function Passage({ marks, save }: { marks: Mark[]; save: (marks: 
         <span
           id={"offset" + start}
           key={start}
+          data-evidence={
+            (evidence !== undefined &&
+              start >= starts[evidence] &&
+              start < (starts[evidence + 1] ?? text.length)) ||
+            undefined
+          }
+          data-note={(!!a?.note && a.start === start) || undefined}
           data-letter={p >= 0 ? String.fromCharCode(65 + p) : undefined}
           style={a ? { background: palette[a.color], color: "#11233b" } : undefined}
           onClick={(e) => {
@@ -132,11 +156,45 @@ export default function Passage({ marks, save }: { marks: Mark[]; save: (marks: 
         </span>
       );
     });
-  }, [marks]);
+  }, [marks, evidence]);
   return (
     <section className="longSource" onScroll={() => set(undefined)}>
       <div className="inkTools">
         {colors(color)}
+        <button
+          title="Undo highlight"
+          aria-label="Undo highlight"
+          disabled={!history.length}
+          onClick={() => update(history[history.length - 1], true)}
+        >
+          <Undo2 size={17} />
+        </button>
+        <button
+          title="Clear highlights"
+          aria-label="Clear highlights"
+          disabled={!marks.length}
+          onClick={() => {
+            if (confirm("Remove all highlights and their notes?")) update([]);
+          }}
+        >
+          <Trash2 size={16} />
+        </button>
+        <button
+          title="Smaller text"
+          aria-label="Smaller text"
+          disabled={font <= 16}
+          onClick={() => size(font - 1)}
+        >
+          <Minus size={15} />
+        </button>
+        <button
+          title="Larger text"
+          aria-label="Larger text"
+          disabled={font >= 26}
+          onClick={() => size(font + 1)}
+        >
+          <Plus size={15} />
+        </button>
         <button onClick={() => show(!notes)} aria-expanded={notes}>
           <NotebookPen size={16} /> Notes ({marks.length})
         </button>
@@ -178,6 +236,7 @@ export default function Passage({ marks, save }: { marks: Mark[]; save: (marks: 
       <small>Click a word or select text. Keyboard: arrow between words, Enter to highlight.</small>
       <div
         className="canonical"
+        style={{ fontSize: font }}
         ref={root}
         tabIndex={0}
         role="region"
@@ -214,7 +273,7 @@ export default function Passage({ marks, save }: { marks: Mark[]; save: (marks: 
           role="group"
           aria-label="Highlight selection"
           className="inkPopup"
-          style={{ left: target.x, top: target.y }}
+          style={{ left: target.x, top: Math.max(5, Math.min(innerHeight - 88, target.y)) }}
           onMouseDown={(e) => e.preventDefault()}
         >
           {colors(marks[index]?.color || color)}

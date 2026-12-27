@@ -4,14 +4,18 @@ import { paragraphs, questions, parts } from "../src/reading/paper.ts";
 import { grade } from "../src/reading/grade.ts";
 const keys = grade(Array(40).fill("")).map((x) => x.key);
 assert.equal(keys.length, 40);
-assert.equal(new Set(questions.map((q) => q.kind)).size, 14);
+assert.equal(new Set(questions.map((q) => q.kind)).size, 15);
 assert(grade(keys).every((x) => x.correct));
 const b = await chromium.launch({ executablePath: "/usr/bin/chromium" });
 try {
   const p = await b.newPage({ hasTouch: true });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
-  p.on("dialog", (d) => d.accept());
+  const dialogs = [];
+  p.on("dialog", (d) => {
+    dialogs.push(d.message());
+    return d.accept();
+  });
   p.setDefaultTimeout(5000);
   let state = { ready: true };
   const root = "https://read.test";
@@ -30,6 +34,26 @@ try {
     button = (name) => p.getByRole("button", { name, exact: true }),
     tool = (name) => p.locator(".inkPopup").getByRole("button", { name, exact: true });
   await word.waitFor();
+  for (const count of [1, 2]) {
+    await word.evaluate((el, n) => {
+      const r = document.createRange();
+      r.setStart(el.firstChild, 1);
+      r.setEnd(el.firstChild, 1 + n);
+      getSelection().removeAllRanges();
+      getSelection().addRange(r);
+    }, count);
+    await tool("Green").click();
+    assert.equal(await word.innerText(), "four");
+    assert(await word.evaluate((el) => !!el.style.background));
+    await button("Undo highlight").click();
+  }
+  assert.equal(await p.locator(".numberStrip button").count(), 40);
+  await p.locator(".partStrip button").nth(1).click();
+  await p.locator("#readQ13").waitFor();
+  assert(dialogs.some((x) => x.includes("Incomplete: 1, 2")));
+  await p.locator(".partStrip button").first().click();
+  await button("Flag question 2").click();
+  assert.equal(await button("Flag question 2").getAttribute("aria-pressed"), "true");
   for (const color of ["Yellow", "Green", "Blue", "Pink", "Purple", "Orange"]) {
     await word.click({ position: { x: 8, y: 8 } });
     await tool(color).click();
@@ -73,7 +97,10 @@ try {
           await item.getByRole("alert").waitFor();
         }
         await item.locator("input").fill(keys[i]);
-      } else if (questions[i].kind.startsWith("Matching"))
+      } else if (
+        questions[i].kind.startsWith("Matching") ||
+        questions[i].kind === "Summary completion"
+      )
         await item.locator("select").selectOption(keys[i]);
       else for (const key of keys[i].split("|")) await item.getByText(key, { exact: true }).click();
     }
@@ -81,9 +108,14 @@ try {
   assert.equal(await p.locator(".longSource").evaluate((el) => el.scrollTop), 400);
   await button("Review").click();
   await button("Submit test").click();
-  await p.getByText(/40\/40 · Estimated/).waitFor();
+  await p.getByText(/40\/40 · 100%/).waitFor();
   console.log("40/40, annotations and scrolling passed");
+  await p.getByLabel("Filter answers").selectOption("Incorrect");
+  assert.equal(await p.locator(".reviewLine").count(), 0);
+  await p.getByLabel("Filter answers").selectOption("All");
   await p.locator(".reviewLine").first().click();
+  await p.locator(".readReason").first().getByText("Show paragraph A").click();
+  await p.locator("[data-evidence]").first().waitFor();
   await button("Notes (2)").click();
   assert.equal(await p.getByLabel("Note 1").inputValue(), "Evidence");
   await button("Notes (2)").click();
@@ -118,6 +150,22 @@ try {
   await button("Passage").tap();
   await button("Notes (1)").tap();
   assert.equal(await p.getByLabel("Note 1").inputValue(), "Saved");
+  await button("Clear highlights").tap();
+  await button("Notes (0)").waitFor();
+  await button("Undo highlight").tap();
+  await button("Notes (1)").waitFor();
+  await button("Questions").tap();
+  await p.locator(".partStrip button").last().click();
+  await p.locator("#readQ39 input").first().check();
+  await p.getByText("1 of 2 selected").waitFor();
+  await p.clock.install();
+  await p.getByLabel("Start timer").selectOption("15");
+  await p.clock.fastForward(901000);
+  await p.getByText(/Time expired/).waitFor();
+  await button("Start again").click();
+  await button("Review").click();
+  await p.getByLabel("Practice history").selectOption("0");
+  await p.getByText(/0\/40 · 0%/).waitFor();
   assert.deepEqual(errors, []);
   console.log("Mobile touch and account fixture passed");
 } finally {
