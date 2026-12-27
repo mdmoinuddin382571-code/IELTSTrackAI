@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Sparkles, Send, Copy, Plus, RefreshCw } from "lucide-react";
-import { api, useStudent } from "./store";
+import { api, useStudent, ServiceError } from "./store";
 import { skills } from "./Public";
 const modes = {
   tutor: "AI Tutor",
@@ -46,13 +46,14 @@ export default function Tutor() {
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [copied, copy] = useState("");
+  const inFlight=useRef(false);const [retryable,canRetry]=useState(false);
   const end = useRef<HTMLDivElement>(null);
   const history: string[] = s[key] || [];
   useEffect(() => {
     if (history.length || busy) end.current?.scrollIntoView({ block: "nearest" });
   }, [history.length, busy]);
   async function send() {
-    if (!query.trim() || busy) return;
+    if (!query.trim() || inFlight.current) return;inFlight.current=true;
     wait(true);
     fail("");
     try {
@@ -64,9 +65,9 @@ export default function Tutor() {
       save({ [key]: [...history, query, text].slice(-30) });
       set("");
     } catch (e: any) {
-      fail(e.message);
+      canRetry(!(e instanceof ServiceError)||e.retryable);fail(e.message);
     } finally {
-      wait(false);
+      inFlight.current=false;wait(false);
     }
   }
   return (
@@ -140,9 +141,9 @@ export default function Tutor() {
           {error && (
             <div className="savePrompt" role="alert">
               {error}
-              <button onClick={send}>
+              {retryable&&<button disabled={busy} type="button" onClick={send}>
                 <RefreshCw size={15} /> Retry
-              </button>
+              </button>} <Link to="/learn">Browse lessons</Link>
             </div>
           )}
           <div ref={end} />

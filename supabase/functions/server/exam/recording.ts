@@ -1,4 +1,10 @@
 import { db, limit, Problem } from "../accounts.ts";
+function validClip(audio:string){
+ if(audio.length>5_600_000)return false;
+ const match=/^data:audio\/(webm|mp4|ogg);base64,([a-zA-Z0-9+/]+=*)$/.exec(audio);if(!match)return false;
+ try{const bytes=atob(match[2]);if(bytes.length<12||bytes.length>4_000_000)return false;
+ return match[1]==='webm'?bytes.startsWith('\x1a\x45\xdf\xa3'):match[1]==='ogg'?bytes.startsWith('OggS'):bytes.slice(4,8)==='ftyp'}catch{return false}
+}
 export async function recording(user: string, input: unknown) {
   const { id, part, action, audio, consent } = input as Record<string, unknown>;
   if (typeof id !== "string" || typeof part !== "number" || ![0, 1, 2].includes(part))
@@ -28,8 +34,7 @@ export async function recording(user: string, input: unknown) {
     action !== "save" ||
     consent !== true ||
     typeof audio !== "string" ||
-    audio.length > 5600000 ||
-    !/^data:audio\/(webm|mp4|ogg);base64,[a-zA-Z0-9+/]+=*$/.test(audio)
+    !validClip(audio)
   )
     throw new Problem("Select a supported recording up to 4 MB and confirm saving.");
   await limit("clip:" + user, 18, 3600);

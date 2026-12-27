@@ -20,6 +20,7 @@ import { skills, slugs, icons, lessons, Logo } from "./Public";
 import Settings from "./Settings";
 import { grammar, words } from "./data";
 function Admin({ superuser }: { superuser: boolean }) {
+  const [checking,setChecking]=useState(false);
   const { role } = useStudent(),
     [data, D] = useState<any>(),
     [msg, M] = useState("");
@@ -68,7 +69,8 @@ function Admin({ superuser }: { superuser: boolean }) {
           <button className="btn">{superuser ? "Save model" : "Publish"}</button>
         </form>
       )}
-      <p>{msg}</p>
+      {superuser&&<div className="panel mt-4"><h3>Provider connection</h3><p>Test the saved model with a short JSON request. Uses provider credits. No student responses are sent.</p><button className="btn light" disabled={checking} onClick={async()=>{setChecking(true);M("");try{const result=await api('checkAI');M(result.ok===true?`Connected · ${result.model} returned valid JSON.`:'Provider check could not be confirmed.')}catch(e:any){M(e.message)}finally{setChecking(false)}}}>{checking?'Checking provider…':'Test saved model'}</button></div>}
+      <p role="status">{msg}</p>
       {data && <Management data={data} superuser={superuser} />}
     </>
   );

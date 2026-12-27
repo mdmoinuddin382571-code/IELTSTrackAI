@@ -1,3 +1,4 @@
+import {resolveTopic} from "./topics/catalog.ts";
 import { writing } from "./data.ts";
 const aliases = new Map([
   ["dashboard/progress", "progress"],
@@ -23,17 +24,17 @@ const pages = new Set(
 export function protectedPath(path: string, lessonCount: number) {
   path = canonical(path);
   if (
-    pages.has(path) ||
+    pages.has(path) || resolveTopic(path)>=0 ||
     /^(?:mock-tests\/[0-2]\/session\/current|results\/\d{13}|practice\/(?:reading|listening|writing))$/.test(
       path,
     )
   )
     return true;
-  const match = /^(learn|practice\/(?:reading|listening|writing))\/(0|[1-9]\d*)$/.exec(path);
+  const match = /^(learn|practice\/writing)\/(0|[1-9]\d*)$/.exec(path);
   return (
     !!match &&
     Number(match[2]) <
-      (match[1] === "learn" ? lessonCount : match[1] === "practice/writing" ? writing.length : 3)
+      (match[1] === "learn" ? lessonCount : writing.length)
   );
 }
 export function destination(next: string | null, lessonCount: number) {

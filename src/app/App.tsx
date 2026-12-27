@@ -1,3 +1,4 @@
+import {resolveTopic} from "../topics/catalog";
 import {
   createBrowserRouter,
   RouterProvider,
@@ -403,8 +404,8 @@ function Workspace({ path }: { path: string }) {
       E(e.message);
     }
   };
-  const topicRoute = /^practice\/(reading|listening)\/([012])$/.exec(path);
-  const exam = !!topicRoute || path.includes("/session/");
+  const topicRoute=resolveTopic(path);
+ const exam=topicRoute>=0||path.includes("/session/");
   return (
     <ctx.Provider
       value={{
@@ -671,11 +672,7 @@ function Workspace({ path }: { path: string }) {
               <SavePrompt key={prompt} message={prompt} onClose={() => promptSave("")} />
             )}
             <Suspense fallback={<Loading />}>
-              {topicRoute ? (
-                <LongRead
-                  key={path}
-                  index={Number(topicRoute[2]) + (topicRoute[1] === "listening" ? 3 : 0)}
-                />
+              {topicRoute>=0 ? (<LongRead key={path} index={topicRoute}/>
               ) : path === "practice/reading/session/streets" ? (
                 <LongRead />
               ) : path === "mock-tests/session/exam" ? (

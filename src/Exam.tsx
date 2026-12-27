@@ -4,7 +4,7 @@ import { useStudent } from "./store";
 import ReadingDesk from "./ReadingDesk";
 import { trackSource } from "./audioTracks";
 import ListeningSheet from "./ListeningSheet";
-import { session, memoryCache } from "./store";
+import { session, memoryCache, ServiceError } from "./store";
 import { SavePrompt } from "./Guest";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -480,7 +480,7 @@ export default function Exam() {
     dirty = useRef(false),
     saving = useRef(false),
     pending = useRef(0),
-    auto = useRef(false);
+    retryCount=useRef(0), retryAt=useRef(0),auto = useRef(false), assessment=useRef<string|undefined>(undefined);
   const backup = session() ? sessionStorage : memoryCache;
   const cache = "draft:" + id;
   function change(p: Partial<Draft>) {
@@ -507,6 +507,7 @@ export default function Exam() {
     if (action === "save" && !dirty.current) return;
     const before = latest.current,
       snapshot = local.current;
+    assessment.current=action==="assess"?String((extra as {module:string}).module):undefined;
     saving.current = true;
     B(true);
     try {
@@ -517,7 +518,7 @@ export default function Exam() {
         ...extra,
       });
       if (!live.current) return;
-      latest.current = result;
+      retryCount.current=0;retryAt.current=0;latest.current = result;
       offset.current = result.now - performance.now();
       T(result.now);
       D(result);
@@ -555,8 +556,12 @@ export default function Exam() {
       }
       S(dirty.current ? "Saving…" : backup === memoryCache ? "Session only" : "Saved");
     } catch (err: any) {
+      const transient=err instanceof ServiceError&&err.retryable;
+      if(action==='save'||action==='read'){
+       retryAt.current=transient&&retryCount.current<3?Date.now()+5000*2**retryCount.current++:Infinity;
+      }
       E(err.message);
-      S("Not synced");
+      S(action==="assess"?"Assessment pending":"Not synced");
       window.setTimeout(() => {
         auto.current = false;
       }, 5000);
@@ -573,13 +578,13 @@ export default function Exam() {
       T(now);
       const e = latest.current;
       if (!e?.start || saving.current) return;
-      if (!e.practice && e.end <= now && !auto.current) {
+      if (!e.practice && e.end <= now && !auto.current&&Date.now()>=retryAt.current) {
         auto.current = true;
         void sync("read");
       }
     }, 500);
     const retry = setInterval(() => {
-      if (dirty.current && !saving.current) void sync("save");
+      if (dirty.current && !saving.current&&Date.now()>=retryAt.current) void sync("save");
     }, 5000);
     const guard = (e: BeforeUnloadEvent) => {
       if (dirty.current) e.preventDefault();
@@ -595,7 +600,7 @@ export default function Exam() {
   }, []);
   const warning = error && (
     <div className="examError" role="alert">
-      {error} <button onClick={() => sync("read")}>Reconnect</button>
+      {error} {assessment.current?<span> Your submitted answers and scores are saved. Request {assessment.current} feedback separately below.</span>:<button disabled={busy} onClick={() => sync("read")}>Reconnect</button>}
     </div>
   );
   if (!data || !draft || !data.start)

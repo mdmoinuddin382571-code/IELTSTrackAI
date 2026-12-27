@@ -1,3 +1,4 @@
+import {catalog} from "../src/topics/catalog";
 import { topics, parseTopic } from "../src/topics/model";
 // Build-only: never send answer keys or transcripts to the discovery page.
 import { createHash } from "node:crypto";
@@ -10,6 +11,8 @@ import { reason } from "../supabase/functions/server/exam/reasons.ts";
 
 export function publication() {
   const errors = [...audit(), ...issues()];
+  for(const values of [catalog.map(t=>t[0]),catalog.map(t=>t[1]),catalog.map(t=>`${t[2]}:${t[3]}`)])if(new Set(values).size!==values.length)errors.push('Duplicate topic ID, title or route');
+  for(const row of catalog) if(!readFileSync(`public/topics/${row[4]}.webp`).length)errors.push('Missing topic artwork');
   const solutions = grade(Array(40).fill(""));
   const marks = grade(solutions.map((s) => s.key));
   for (const set of library) {

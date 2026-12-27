@@ -1,15 +1,9 @@
 import { compile, complete, type Group } from "../reading/paper.ts";
-export const topics = [
-  ["city", "Calling the City"],
-  ["wool", "A New Use for Old"],
-  ["night", "Night Migration"],
-  ["course", "Course Booking"],
-  ["museum", "Museum Tour"],
-  ["field", "Field Work"],
-];
+import {catalog} from './catalog.ts';
+export const topics = catalog.map(([id,title])=>[id,title]);
 export function parseTopic(index: number, raw: string) {
   const [id, title] = topics[index],
-    audio = index >= 3;
+    audio = catalog[index][2]===2;
   const [body, items] = raw.trim().split("\n\n");
   const rows = (audio ? body : items).split("\n").map((l) => l.split("~"));
   const paragraphs = audio ? rows.map((l) => l[0].replace("/", "\n")) : body.split("\n");

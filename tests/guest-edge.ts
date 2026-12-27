@@ -10,7 +10,7 @@ Object.defineProperty(Deno, "serve", {
   },
 });
 const unexpected: string[] = [];
-let providerStatus = 200;
+let role="student";let providerStatus = 200;
 let limited = false;
 let active = "Reading";
 let stored: string | undefined;
@@ -27,7 +27,7 @@ globalThis.fetch = async (input, init) => {
   if (url.pathname.endsWith("/ielts_sessions"))
     return Response.json([{ user_id: "owner", session_id: "session" }]);
   if (url.pathname.endsWith("/admin/users/owner"))
-    return Response.json({ id: "owner", app_metadata: {} });
+    return Response.json({ id: "owner", app_metadata: {role} });
   if (url.pathname.endsWith("/ielts_speaking_clips")) {
     if (init?.method === "GET") return Response.json(stored ? [{ audio: stored }] : []);
     stored = init?.method === "POST" ? JSON.parse(String(init.body)).audio : undefined;
@@ -43,6 +43,7 @@ globalThis.fetch = async (input, init) => {
     );
     if (providerStatus !== 200)
       return Response.json({ error: "private provider detail" }, { status: providerStatus });
+    if(JSON.parse(String(init?.body)).max_tokens===64)return Response.json({choices:[{message:{content:JSON.stringify({feedback:'ready'})}}]});
     const content = JSON.stringify({
       feedback: "fixture",
       edits: ["Example submission", "Not written"].map((original) => ({
@@ -128,6 +129,13 @@ assert.deepEqual(
   [0, 0, null, null],
 );
 assert.equal(exam.results[1].draft.annotations[0].note, "check paragraph");
+providerStatus=402;
+const failure=await call('exam',{action:'assess',module:'Writing',id:exam.id,revision:exam.revision},exam.token,undefined,503);
+assert.equal(failure.code,'AI_CREDIT');
+await act('read');
+assert.deepEqual(exam.results.map((r:any)=>r.score),[0,0,null,null]);
+assert.equal(exam.results[2].draft.answers[0],'Example submission');
+providerStatus=200;
 await act("assess", "Writing");
 assert.equal(exam.results[2].edits.length, 1);
 assert.equal(exam.results[2].criteria[1][2], 6);
@@ -151,6 +159,8 @@ const { recording } = await import("../supabase/functions/server/exam/recording.
 const clip = { id: "clip", part: 0, action: "save", audio: "data:audio/webm;base64,YWJj" };
 await assert.rejects(() => recording("owner", clip), /confirm saving/);
 await assert.rejects(() => recording("other", { ...clip, consent: true }), /not found/);
+await assert.rejects(()=>recording('owner',{...clip,consent:true}),/supported recording/);
+clip.audio='data:audio/webm;base64,'+btoa('\x1a\x45\xdf\xa3'+'fixture header');
 await recording("owner", { ...clip, consent: true });
 assert.equal(
   ((await recording("owner", { ...clip, action: "read" })) as { audio: string }).audio,
@@ -171,6 +181,8 @@ assert.equal(await memberAI("examiner"), 403);
 active = "Speaking";
 assert.equal(await memberAI("tutor"), 403);
 assert.equal(await memberAI("examiner"), 200);
+const probe=()=>handle(new Request('https://fixture.invalid/make-server-15330f1a/work',{method:'POST',body:JSON.stringify({op:'checkAI',handle:'x'.repeat(72)})}));
+assert.equal((await probe()).status,403);role='super_admin';assert.equal((await probe()).status,200);role='student';
 providerStatus = 401;
 const rejection = await call("ai", "exercise", undefined, "tutor", 503);
 assert(!rejection.error.includes("Session expired"));

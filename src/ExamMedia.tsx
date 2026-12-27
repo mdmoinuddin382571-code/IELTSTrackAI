@@ -262,8 +262,9 @@ export function Recorder({
     if (remaining <= 0 && recording) stop();
   }, [remaining, recording]);
   async function record() {
+    let stream:MediaStream|undefined;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (!alive.current) {
         stream.getTracks().forEach((t) => t.stop());
         return;
@@ -297,11 +298,12 @@ export function Recorder({
               .slice(0, 14000),
           );
       };
-      engine.onerror = () => M("Transcription unavailable. Type below.");
-      engine.start();
+      engine.onerror = (e:{error:string}) => M(e.error==='not-allowed'?'Speech recognition permission denied. Your recording continues. Type the transcript below.':e.error==='no-speech'?'No speech detected. Check the microphone or type below.':'Transcription unavailable. Your recording continues. Type the transcript below.');
+      try{engine.start()}catch{M('Speech recognition could not start. Recording continues; type your transcript below.')}
+
     } catch {
       stop();
-      M("Cannot start recording. Check microphone access and browser support.");
+      stream?.getTracks().forEach(t=>t.stop()); M("Cannot start recording. Check microphone access and browser support.");
     }
   }
   return (

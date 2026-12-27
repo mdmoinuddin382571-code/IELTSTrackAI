@@ -7,7 +7,7 @@ import Drills from "./Drills";
 import ExamLobby from "./ExamLobby";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { api, useStudent } from "./store";
+import { api, useStudent, ServiceError } from "./store";
 import { skills, slugs, Wave, Logo } from "./Public";
 import { cue, cuePrompt, passages, topics, writing } from "./data";
 function speak(text: string) {
@@ -26,7 +26,8 @@ export default function Practice({ path }: { path: string }) {
     answers: string[] = s[key] || [];
   const params = new URLSearchParams(location.search);
   const selectedCue = cue[Number(new URLSearchParams(location.search).get("cue") ?? -1)];
-  const [query, Q] = useState(""),
+  const voiceDraft="pending:"+path;
+  const [query, Q] = useState<string>(s[voiceDraft]||""),
     [error, E] = useState(""),
     [busy, B] = useState(false),
     [mock, M] = useState<any>(),
@@ -52,6 +53,8 @@ export default function Practice({ path }: { path: string }) {
     return () => clearInterval(timer);
   }, [cueEnd]);
   const asking = useRef(false);
+  const [failedTask,setFailedTask]=useState('');
+  const [retryable,canRetry]=useState(false);
   const started = useRef(false),
     recognition = useRef<any>(null),
     queue = useRef(Promise.resolve()),
@@ -62,7 +65,7 @@ export default function Practice({ path }: { path: string }) {
       results: [r, ...(s.results || [])],
       [key]: [],
       resume: "",
-      ...(r.skill === "Speaking" ? { [path]: [] } : {}),
+      ...(r.skill === "Speaking" ? { [path]: [],[voiceDraft]:"" } : {}),
     });
     nav("/results/" + r.date);
   };
@@ -199,14 +202,15 @@ export default function Practice({ path }: { path: string }) {
   const messages: string[] = s[path] || [];
   async function ask(type: string, text: string, done: (a: string) => void) {
     if (asking.current) return;
-    asking.current = true;
+    if(type==="examiner"||type==="speaking")save({[voiceDraft]:query});
+    asking.current = true;setFailedTask("");
     E("");
     B(true);
     try {
       const r = await api("ai", text, type);
       done(r.text);
     } catch (e: any) {
-      E(e.message);
+      setFailedTask(type);canRetry(!(e instanceof ServiceError)||e.retryable);E(e.message);
     } finally {
       asking.current = false;
       B(false);
@@ -222,13 +226,15 @@ export default function Practice({ path }: { path: string }) {
     return <Discovery module={voice ? 3 : i} />;
   if (chat) {
     const list = part === 2 ? cue : [...new Set([...topics, topic])];
+    const transcript=(lines:string[])=>lines.map((line,i)=>`${i%2?'Candidate':'Examiner'}: ${line}`).join('\n').slice(-15000);
+    const assess=()=>{const lines=query.trim()?[...messages,query.trim()]:messages;ask('speaking',transcript(lines),(feedback)=>finish({date:Date.now(),mode:'Practice',skill:'Speaking',title:'Speaking conversation',text:lines.join('\n'),feedback}))};
     const send = () => {
       const history = [...messages, query];
       ask(
         voice ? "examiner" : "tutor",
-        `${voice ? "" : s.language}\n${history.join("\n").slice(-15000)}`,
+        voice?`Part ${part}. ${transcript(history)}`:`${s.language}\n${history.join("\n").slice(-15000)}`,
         (a) => {
-          save({ [path]: [...history, a] });
+          save({ [path]: [...history, a],[voiceDraft]:"" });
           Q("");
           if (voice && window.speechSynthesis) speak(a);
         },
@@ -325,7 +331,7 @@ export default function Practice({ path }: { path: string }) {
                   <label>
                     <input
                       type="checkbox"
-                      checked={consent}
+                      disabled={busy||!!status} checked={consent}
                       onChange={(e) => C(e.target.checked)}
                     />
                     Allow browser speech recognition. Audio may be processed remotely. Only text is
@@ -333,7 +339,7 @@ export default function Practice({ path }: { path: string }) {
                   </label>
                   <button
                     className="btn light"
-                    disabled={!consent}
+                    disabled={busy||(!consent&&!status)}
                     onClick={() => {
                       if (status) {
                         recognition.current?.stop();
@@ -344,15 +350,15 @@ export default function Practice({ path }: { path: string }) {
                         (window as any).webkitSpeechRecognition;
                       if (!R) return E("Speech unavailable. Try Chrome or type a response.");
                       const r = (recognition.current = new R());
-                      r.lang = "en-GB";
+                      E("");const prefix=query.trim();r.lang = "en-GB";
                       r.continuous = true;
                       r.onresult = (e: any) =>
-                        Q(Array.from(e.results, (x: any) => x[0].transcript).join(" "));
+                        Q([prefix,...Array.from(e.results,(x:any)=>x[0].transcript)].join(" ").trim());
                       r.onerror = (e: any) =>
                         E("Microphone: " + e.error + ". Check permissions or type below.");
                       r.onend = () => T("");
                       T("Listening");
-                      r.start();
+                      try{r.start()}catch{T("");E("Could not start speech recognition. Check microphone permissions or type below.")}
                     }}
                   >
                     {status ? "Stop listening" : "Use microphone"}
@@ -366,37 +372,20 @@ export default function Practice({ path }: { path: string }) {
                 </>
               )}
               <textarea
-                aria-label="Message"
-                placeholder={voice ? "Transcript or typed fallback" : "Ask in English or বাংলা…"}
+                aria-label="Message" disabled={busy||!!status}
+                maxLength={14000} placeholder={voice ? "Transcript or typed fallback" : "Ask in English or বাংলা…"}
                 value={query}
                 onChange={(e) => Q(e.target.value)}
               />
               <div className="flex flex-wrap gap-4">
-                <button disabled={busy || !query.trim()} className="btn" onClick={send}>
-                  {busy ? "Processing…" : "Send"}
+                <button disabled={busy || !!status || !query.trim()} className="btn" onClick={send}>
+                  {busy ? "Processing…" : failedTask==="examiner"&&retryable?"Retry follow-up":"Send"}
                 </button>
-                {voice && messages.length > 2 && (
-                  <button
-                    disabled={busy}
-                    onClick={() =>
-                      ask("speaking", messages.join("\n"), (feedback) =>
-                        finish({
-                          date: Date.now(),
-                          mode: "Practice",
-                          skill: "Speaking",
-                          title: "Speaking conversation",
-                          text: messages.join("\n"),
-                          feedback,
-                        }),
-                      )
-                    }
-                  >
-                    End & assess
-                  </button>
-                )}
-                <button
+                {voice&&(messages.length>2||query.trim())&&<button disabled={busy||!!status} onClick={assess}>{failedTask==='speaking'&&retryable?'Retry assessment':'End & assess'}</button>}
+                {voice&&failedTask==='examiner'&&query.trim()&&<button disabled={busy||!!status} onClick={()=>{const fallback=part===3?'What might be the consequences of that change for future generations?':part===2?'Why was this experience significant to you?':'Could you give a specific example and explain why it matters to you?';save({[voiceDraft]:"",[path]:[...messages,query,'Practice prompt (not AI): '+fallback]});Q('');E('');setFailedTask('')}}>Keep answer & use a practice prompt</button>}
+                <button disabled={busy||!!status}
                   onClick={() => {
-                    if (confirm("Clear this conversation?")) save({ [path]: [] });
+                    if (confirm("Clear this conversation?")){save({ [path]: [],[voiceDraft]:"" });Q("");E("");setFailedTask("")}
                   }}
                 >
                   Clear conversation

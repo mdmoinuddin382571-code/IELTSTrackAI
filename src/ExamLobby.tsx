@@ -17,6 +17,7 @@ export default function ExamLobby() {
       module === "Listening" && new URLSearchParams(location.search).get("mode") === "practice",
     ),
     [busy, B] = useState(false),
+    [starting,phase]=useState(false),
     [msg, E] = useState(""),
     [list, L] = useState<any[]>(),
     [ready, R] = useState(false),
@@ -167,16 +168,16 @@ export default function ExamLobby() {
                 try {
                   E("");
                   if (sound) await prepareAudio();
-                  const row = await run("start", { academic, module, practice });
+                  phase(true);const row = await run("start", { academic, module, practice });
                   nav(examLink(row.id));
                 } catch (e: any) {
-                  E(e.message);
+                  E(e.message);phase(false);
                   B(false);
                 }
               }}
             >
               {busy
-                ? sound
+                ? sound&&!starting
                   ? "Checking recordings…"
                   : "Starting…"
                 : practice
@@ -189,12 +190,12 @@ export default function ExamLobby() {
         {msg && (
           <p role="alert">
             {msg}{" "}
-            <button
+            <button disabled={busy}
               onClick={() => {
-                E("");
+                E("");B(true);
                 run("list")
                   .then((d) => L(d.list))
-                  .catch((e) => E(e.message));
+                  .catch((e) => E(e.message)).finally(()=>B(false));
               }}
             >
               Retry

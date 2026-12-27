@@ -30,6 +30,8 @@ try {
     if (op === "exam") return send({ list: [], issues: [] });
     assert.equal(op, "ai");
     assert.equal(guest, !handle);
+    if(problem===520)return r.fulfill({status:520,body:'Origin is disallowed',headers:{'Access-Control-Allow-Origin':root.slice(0,-1)}});
+    if(problem===402)return send({code:'AI_CREDIT',error:'private upstream content'},503);
     if (problem) return send({ error: "Session expired. Please sign in again." }, problem);
     if (id === "schedule") {
       const { slots, library } = JSON.parse(value);
@@ -97,6 +99,8 @@ try {
   await button("Random cue card").click();
   await button("Start practice").click();
   await p.getByText(/Preparation · \d+s/).waitFor();
+  await input.fill('I remember walking beside the river as a child.');problem=520;await button('Send').click();await p.getByText(/gateway blocked this app origin/).waitFor();assert.match(await input.inputValue(),/river/);
+  problem=0;await button('Send').click();await p.getByText(/response for examiner/).waitFor();problem=402;await button('End & assess').click();await p.getByText(/credits are exhausted/).waitFor();assert.equal(await p.getByText(/private upstream/).count(),0);problem=0;await button('End & assess').click();await p.getByText(/response for speaking/).first().waitFor();
   await p.evaluate(() => sessionStorage.setItem("ielts-session", "stale"));
   await p.goto(root + "ai-tutor");
   await p.getByText(/Your account session ended/).waitFor();

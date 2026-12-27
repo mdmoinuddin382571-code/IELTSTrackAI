@@ -1,4 +1,4 @@
-import { topics as fullTopics } from "./topics/model";
+import {catalog as fullTopics,topicIndex} from "./topics/catalog";
 import { bank } from "./writingBank";
 import { useState } from "react";
 import { Bookmark, LayoutGrid, List } from "lucide-react";
@@ -70,11 +70,11 @@ export default function Drills({
   const [list, toggle] = useState(false);
   const [limit, show] = useState(24);
   const items = [
-    ...fullTopics.map(([, title], j) => ({
+    ...fullTopics.map(([, title,skill,id]) => ({
       title,
-      skill: j < 3 ? 0 : 2,
-      id: j % 3,
-      format: j < 3 ? "40 questions · 60 min" : "40 questions · 30 min",
+      skill,
+      id,
+      format: skill===0 ? "40 questions · 60 min" : "40 questions · 30 min",
     })),
     ...writing
       .map((title, id) => ({
@@ -105,7 +105,7 @@ export default function Drills({
       const saved = `saved:${path}`;
       const attempt =
         x.skill === 0 || x.skill === 2
-          ? s[fullTopics[x.id + (x.skill === 2 ? 3 : 0)][0] + ":attempt"]
+          ? s[fullTopics[topicIndex(x.skill,x.id)][0] + ":attempt"]
           : null;
       const started =
         x.skill === 3

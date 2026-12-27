@@ -9,6 +9,26 @@ export function remember(handle?: string, persist = false) {
   if (handle) (persist ? localStorage : sessionStorage).setItem(key, handle);
 }
 export class ExpiredSession extends Error {}
+export class ServiceError extends Error {
+  constructor(message:string,readonly retryable=false){super(message)}
+}
+const failures:Record<string,string>={
+ AI_CONFIG:'AI is not configured on this server. Contact the administrator.',
+ AI_CREDENTIAL:'The AI provider rejected the server credential. Contact the administrator.',
+ AI_CREDIT:'AI credits are exhausted. Contact the administrator.',
+ AI_DENIED:'This AI request is not permitted by the provider.',
+ AI_MODEL:'The selected AI model is unavailable. Contact the administrator.',
+ AI_INPUT:'The AI request was rejected. Check the format or shorten your response.',
+ AI_SIZE:'The AI request is too large. Shorten your response.',
+ AI_TIMEOUT:'The AI provider timed out. Your answers are preserved.',
+ AI_RATE:'The AI provider is busy. Please wait before trying again.',
+ AI_NETWORK:'The learning server could not reach the AI provider.',
+ AI_GATEWAY:'The AI gateway returned an invalid response.',
+ AI_BUSY:'The AI provider is temporarily busy.',
+ AI_EMPTY:'The AI returned no usable response.',
+ AI_FORMAT:'The AI response was incomplete or malformed. No assessment was saved.',
+ DB_SETUP:'The learning database needs administrator attention. Check the deployed migrations and permissions.',
+};
 async function request(
   route: string,
   op: string,
@@ -17,7 +37,7 @@ async function request(
   handle = session(),
   token?: string,
 ) {
-  const ai = op === "ai" || (op === "exam" && (value as { action?: string })?.action === "assess");
+  const ai = op === "ai" || op==="checkAI" || (op === "exam" && (value as { action?: string })?.action === "assess");
   const r = await fetch(
     `https://${projectId}.supabase.co/functions/v1/make-server-15330f1a/${route}`,
     {
@@ -28,16 +48,24 @@ async function request(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ op, value, id, handle, guest: !handle && route === "work", token }),
-      signal: AbortSignal.timeout(op === "ai" || op === "exam" ? 52000 : 20000),
+      signal: AbortSignal.timeout(ai || op === "exam" ? 52000 : 20000),
     },
-  ).catch(() => {
-    throw Error(
+  ).catch((e) => {
+    if(e?.name==='TimeoutError') throw new ServiceError('The request timed out. Check your saved work before retrying.',true);
+    throw new ServiceError(
       ai
         ? "Unable to connect to the AI service. Please retry."
-        : "Unable to reach the learning service. Check your connection and retry.",
+        : "Unable to reach the learning service. Check your connection and retry.",true,
     );
   });
-  const body = await r.json().catch(() => null);
+  const raw=await r.text().catch(()=> '');
+  let body;
+  try{body=JSON.parse(raw)}catch{body=null}
+  if(r.status===520&&raw.trim()==='Origin is disallowed')throw new ServiceError('The gateway blocked this app origin (520). Ask the administrator to verify the published domain and Supabase gateway.');
+  if(!r.ok&&typeof body?.code==='string'&&Object.hasOwn(failures,body.code)){
+    const wait=Number.isSafeInteger(body.retryAfter)&&body.retryAfter>0?` Wait ${body.retryAfter} seconds.`:'';
+    throw new ServiceError(failures[body.code]+wait,['AI_RATE','AI_TIMEOUT','AI_GATEWAY','AI_NETWORK','AI_BUSY','AI_EMPTY','AI_FORMAT'].includes(body.code));
+  }
   if (r.status === 401) {
     const expired =
       body?.code === "ACCOUNT_EXPIRED" || body?.error === "Session expired. Please sign in again.";
@@ -59,16 +87,15 @@ async function request(
         ? "AI usage limit reached. Please try again later."
         : "Too many requests. Please try again later.",
     );
-  if (!body || r.status >= 500)
-    throw Error(
-      ai
-        ? body?.code === "AI_CONFIG"
-          ? "AI is not configured on this server."
-          : "AI service temporarily unavailable. Please try again."
-        : "Learning service temporarily unavailable. Please retry.",
-    );
+  const statusMessages:Record<number,string>={400:'The server could not process this request.',403:'Access denied. Check your permissions.',404:'Learning endpoint not found. Check the Edge Function deployment.',408:'The learning request timed out.',413:'Your request is too large. Reduce the text or recording length.',500:'The learning server encountered an internal error.',502:'The learning gateway could not reach the service.',503:'The learning server is unavailable. Check service configuration.',504:'The learning gateway timed out.',520:'The gateway rejected the learning request. Check the published domain and service configuration.'};
+  if(!body||typeof body!=="object"||Array.isArray(body)||r.status>=500||r.status===413)
+    throw new ServiceError((statusMessages[r.status]||'The learning service returned an invalid response.')+` (${r.status})`,[408,500,502,503,504].includes(r.status));
   if (!r.ok)
     throw Error(typeof body.error === "string" ? body.error : "Unable to complete this request.");
+  if(op==='exam'){
+    const action=(value as {action:string}).action;
+    if(action==='list'?!Array.isArray(body.list)||!Array.isArray(body.issues):!body.id||!Array.isArray(body.parts)||!Array.isArray(body.results)||!Number.isInteger(body.revision)||(!handle&&!body.token))throw new ServiceError('The exam service sent an incomplete session. Reconnect before continuing.',true);
+  }
   if (op === "ai" && (typeof body.text !== "string" || !body.text.trim()))
     throw Error("No AI response received. Please retry.");
   return body;

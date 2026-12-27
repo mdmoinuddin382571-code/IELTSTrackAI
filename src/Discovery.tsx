@@ -1,4 +1,4 @@
-import { topics as fullTopics } from "./topics/model";
+import {catalog as fullTopics,topicIndex} from "./topics/catalog";
 import { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
@@ -125,24 +125,8 @@ const speaking: Group[] = Object.entries(speech)
     cat,
   ])
   .filter((g) => g[3].length);
-const topicGroups = (i: number): Group[] =>
-  fullTopics
-    .slice(i, i + 3)
-    .map(([, title], j) => [
-      i + j,
-      title,
-      [
-        "See how shade changes temperatures on two city streets.",
-        "Follow a wool cooperative from stage cushions to classroom insulation.",
-        "Follow researchers tracking birds over Spain after dark.",
-        "Book a pottery class, visit a studio and investigate ancient ceramics.",
-        "Explore vintage trams, visitor research and the conservation lab.",
-        "Join a butterfly count and test how easily observers miss a sighting.",
-      ][i + j],
-      [j],
-      ["Cities", "Materials", "Nature", "Conversation", "Tour", "Research"][i + j],
-    ]);
-const collections = [topicGroups(0), writing, topicGroups(3), speaking];
+const topicGroups=(module:number):Group[]=>fullTopics.flatMap(([,title,skill,route,,,category,description],index):Group[]=>skill===module?[[index,title,description,[route],category]]:[]);
+const collections=[topicGroups(0),writing,topicGroups(2),speaking];
 const slug = (title: string) => title.toLowerCase().replaceAll(" ", "-");
 const format = (id: number) =>
   bank[id].task === 2
@@ -158,7 +142,7 @@ const levels = (m: number, ids: number[]) => [
           ? difficulty(i)
           : m === 1
             ? bank[i].level
-            : ["Foundation", "Intermediate", "Advanced"][i],
+            : fullTopics[topicIndex(m,i)]?.[5],
       )
       .filter((x) => ["Beginner", "Intermediate", "Advanced", "Foundation"].includes(x)),
   ),
@@ -176,7 +160,7 @@ function Art({ image, m }: { image: number; m: number }) {
           width={720}
           height={360}
           loading="lazy"
-          src={`/topics/${image}.webp`}
+          src={`/topics/${m===0||m===2?fullTopics[image][4]:image}.webp`}
           onError={() => fail(true)}
         />
       )}
@@ -213,7 +197,7 @@ function PracticeBank({ reading }: { reading: boolean }) {
     (r) => r.order?.length === 1 && r.order[0] === "Listening" && r.practice,
   );
   const extra = fullTopics
-    .slice(reading ? 0 : 3, reading ? 3 : 6)
+    .filter(row=>row[2]===(reading?0:2))
     .filter(([id]) => s[id + ":attempt"]?.result || s[id + ":history"]?.length).length;
   const done = reading
     ? !!(s.longRead1?.result || s.readingHistory?.length)
@@ -276,7 +260,7 @@ export default function Discovery({ module: m }: { module: number }) {
     name = skills[m];
   const topic = route.get("topic"),
     group = groups.find(
-      (g) => slug(g[1]) === topic || ((m === 0 || m === 2) && slug(passages[g[0]][0]) === topic),
+      (g) => slug(g[1]) === topic || ((m === 0 || m === 2) && slug(passages[g[0]]?.[0]||g[1]) === topic),
     );
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -307,7 +291,7 @@ export default function Discovery({ module: m }: { module: number }) {
             ? r.writingId === i
             : m === 3
               ? r.text?.startsWith("Describe " + cue[i] + ".")
-              : r.title === passages[i + (m === 2 ? 3 : 0)][0],
+              : r.title === g[1],
         ),
     ).length;
   const full = m === 0 || m === 2;
