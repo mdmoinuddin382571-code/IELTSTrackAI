@@ -1,0 +1,117 @@
+// Run in a separate Deno process. All upstream requests are intercepted.
+import assert from "node:assert/strict";
+Deno.env.set("SUPABASE_URL", "https://fixture.invalid");
+for (const k of ["SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "OPENROUTER_API_KEY"])
+  Deno.env.set(k, crypto.randomUUID());
+let handle: (request: Request) => Promise<Response>;
+Object.defineProperty(Deno, "serve", {
+  value: (fn: typeof handle) => {
+    handle = fn;
+  },
+});
+const unexpected: string[] = [];
+let limited = false;
+let stored: string | undefined;
+globalThis.fetch = async (input, init) => {
+  const url = new URL(input instanceof Request ? input.url : input.toString());
+  if (url.pathname.endsWith("/ielts_exams") && url.searchParams.get("id") === "eq.clip")
+    return Response.json(
+      url.searchParams.get("owner_id") === "eq.owner" ? [{ id: "clip", order: ["Speaking"] }] : [],
+    );
+  if (url.pathname.endsWith("/ielts_speaking_clips")) {
+    if (init?.method === "GET") return Response.json(stored ? [{ audio: stored }] : []);
+    stored = init?.method === "POST" ? JSON.parse(String(init.body)).audio : undefined;
+    return new Response(null, { status: 204 });
+  }
+  if (url.pathname.endsWith("/rpc/ielts_allow")) return Response.json(!limited);
+  if (url.pathname.endsWith("/kv_store_15330f1a") && init?.method === "GET")
+    return Response.json([]);
+  if (url.hostname === "openrouter.ai") {
+    assert.equal(
+      new Headers(init?.headers).get("Authorization"),
+      "Bearer " + Deno.env.get("OPENROUTER_API_KEY"),
+    );
+    const content = JSON.stringify({
+      feedback: "fixture",
+      scores: [
+        [6, 6, 6, 6],
+        [6, 6, 6, 6],
+      ],
+    });
+    return Response.json({ choices: [{ message: { content } }] });
+  }
+  unexpected.push(url.pathname);
+  throw Error("Unexpected request");
+};
+await import("../supabase/functions/server/index.tsx");
+async function call(
+  op: string,
+  value: unknown = null,
+  token?: string,
+  id?: string | number,
+  status = 200,
+) {
+  const response = await handle(
+    new Request("https://fixture.invalid/make-server-15330f1a/work", {
+      method: "POST",
+      body: JSON.stringify({ op, value, token, id, guest: true }),
+    }),
+  );
+  const data = await response.json();
+  assert.equal(response.status, status, op + " " + data.error);
+  return data;
+}
+for (const op of ["load", "admin", "users", "save", "importExam", "role", "recording"])
+  await call(op, null, undefined, undefined, 403);
+await call("exam", { action: "read", id: "unknown" }, undefined, undefined, 404);
+const mini = await call("start", null, undefined, 0);
+assert(!mini.keys);
+const answered = await call("answer", ["September", "", ""], mini.token);
+assert.equal((await call("finish", null, answered.token)).result.score, 1);
+let exam = await call("exam", { action: "start", module: "Full", academic: true, practice: false });
+await call("exam", { action: "read", id: exam.id }, "invalid", undefined, 404);
+async function act(action: string, module?: string) {
+  exam = await call(
+    "exam",
+    { action, module, id: exam.id, revision: exam.revision, draft: exam.draft },
+    exam.token,
+  );
+}
+for (const [i, count] of [40, 40, 2, 3].entries()) {
+  if (i) await act("begin");
+  assert.equal(exam.draft.answers.length, count);
+  assert(!JSON.stringify(exam.parts).includes('"keys"'));
+  exam.draft.at = count - 1;
+  exam.draft.flags = [0];
+  if (i >= 2) exam.draft.answers.fill("Example submission");
+  await act("save");
+  await act("read");
+  assert.equal(exam.draft.at, count - 1);
+  assert.deepEqual(exam.draft.flags, [0]);
+  await act("submit");
+}
+assert.deepEqual(
+  exam.results.map((r: any) => r.score),
+  [0, 0, null, null],
+);
+await act("assess", "Writing");
+assert.equal(exam.results[2].band, 6);
+await act("assess", "Speaking");
+assert.equal(exam.results[3].feedback, "fixture");
+for (const id of ["tutor", "plan", "writing", "examiner", "speaking"])
+  assert((await call("ai", "exercise", undefined, id)).text);
+const { recording } = await import("../supabase/functions/server/exam/recording.ts");
+const clip = { id: "clip", part: 0, action: "save", audio: "data:audio/webm;base64,YWJj" };
+await assert.rejects(() => recording("owner", clip), /confirm saving/);
+await assert.rejects(() => recording("other", { ...clip, consent: true }), /not found/);
+await recording("owner", { ...clip, consent: true });
+assert.equal(
+  ((await recording("owner", { ...clip, action: "read" })) as { audio: string }).audio,
+  clip.audio,
+);
+await recording("owner", { ...clip, action: "remove" });
+assert.equal(stored, undefined);
+limited = true;
+await call("ai", "exercise", undefined, "tutor", 429);
+assert.deepEqual(unexpected, []);
+console.log("Guest edge fixture passed");

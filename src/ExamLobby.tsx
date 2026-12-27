@@ -8,7 +8,7 @@ export const examLink = (id: string) => "/mock-tests/session/exam?id=" + encodeU
 export const run = (action: string, params: Record<string, unknown> = {}) =>
   api("exam", { ...params, action });
 export default function ExamLobby() {
-  const { s, demo } = useStudent(),
+  const { s } = useStudent(),
     nav = useNavigate();
   const [academic, A] = useState(s.type !== "General Training"),
     [module, M] = useState(new URLSearchParams(location.search).get("module") || "Full"),
@@ -20,14 +20,13 @@ export default function ExamLobby() {
     [mic, U] = useState(false),
     [audio, V] = useState(false);
   useEffect(() => {
-    if (!demo)
-      run("list")
-        .then((d) => {
-          L(d.list);
-          if (d.issues.length) E(d.issues.join("; "));
-        })
-        .catch((e) => E(e.message));
-  }, [demo]);
+    run("list")
+      .then((d) => {
+        L(d.list);
+        if (d.issues.length) E(d.issues.join("; "));
+      })
+      .catch((e) => E(e.message));
+  }, []);
   const active = list?.find((x) => !x.finished);
   const sound = module === "Full" || module === "Listening",
     voice = module === "Full" || module === "Speaking";
@@ -92,11 +91,7 @@ export default function ExamLobby() {
             ? "Untimed. Check answers as you learn and replay audio."
             : "Time continues if you leave. Only saved responses count at expiry. Audio plays once per track. No answers until the end."}
         </p>
-        {demo ? (
-          <Link className="btn" to="/login?next=/mock-tests">
-            Sign in for saved examinations <ArrowRight size={16} />
-          </Link>
-        ) : active ? (
+        {active ? (
           <Link className="btn" to={examLink(active.id)}>
             Resume {active.order.join(" · ")} <ArrowRight size={18} />
           </Link>
@@ -162,7 +157,17 @@ export default function ExamLobby() {
         )}
         {msg && (
           <p role="alert">
-            {msg} <button onClick={() => location.reload()}>Reload</button>
+            {msg}{" "}
+            <button
+              onClick={() => {
+                E("");
+                run("list")
+                  .then((d) => L(d.list))
+                  .catch((e) => E(e.message));
+              }}
+            >
+              Retry
+            </button>
           </p>
         )}
       </section>

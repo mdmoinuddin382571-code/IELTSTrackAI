@@ -1,3 +1,4 @@
+import { seal, openAttempt } from "./envelope.ts";
 import { db, limit, Problem } from "../accounts.ts";
 import { get } from "../storage.ts";
 import {
@@ -114,6 +115,22 @@ export async function exam(user: string, input: unknown, admin: boolean) {
     .maybeSingle();
   if (error) throw error;
   if (!data) throw new Problem("Exam not found.", 404);
+  const { changed, e, now } = await advance(data, c, user);
+  if (changed) {
+    const result = await rows()
+      .update({ state: e, revision: data.revision + 1, finished: !current(e) })
+      .eq("id", c.id)
+      .eq("owner_id", user)
+      .eq("revision", data.revision)
+      .select("revision")
+      .maybeSingle();
+    if (result.error) throw result.error;
+    if (!result.data) throw new Problem("Concurrent change. Reload to synchronise.", 409);
+  }
+  return { id: c.id, revision: data.revision + Number(changed), ...view(e, Date.now()) };
+}
+
+async function advance(data: { state: Exam; revision: number }, c: Command, user: string) {
   const e: Exam = data.state,
     now = Date.now();
   let changed = true;
@@ -136,16 +153,53 @@ export async function exam(user: string, input: unknown, admin: boolean) {
       e.played.push(now);
     }
   } else throw new Problem("This section is not active.");
-  if (changed) {
-    const result = await rows()
-      .update({ state: e, revision: data.revision + 1, finished: !current(e) })
-      .eq("id", c.id)
-      .eq("owner_id", user)
-      .eq("revision", data.revision)
-      .select("revision")
-      .maybeSingle();
-    if (result.error) throw result.error;
-    if (!result.data) throw new Problem("Concurrent change. Reload to synchronise.", 409);
+
+  return { changed, e, now };
+}
+export async function guestExam(input: unknown, ip: string, token: unknown) {
+  const c = input as Command;
+  let row;
+  if (c.action === "start") {
+    if (!["Full", "Reading", "Listening", "Writing", "Speaking"].includes(c.module))
+      throw new Problem("Choose a test.");
+    await limit("guest-start:" + ip, 60, 3600);
+    row = {
+      id: crypto.randomUUID(),
+      created_at: new Date().toISOString(),
+      revision: 0,
+      state: start(c.module, c.academic === true, c.practice === true, Date.now()),
+    };
+  } else {
+    row = await openAttempt("exam", token);
+    if (!row || row.id !== c.id)
+      throw new Problem("This guest session has ended. Start a new test.", 404);
+    if (c.action === "assess") await limit("guest-ai-global", 500, 3600);
+    const { changed } = await advance(row, c, "guest:" + ip);
+    if (changed) row.revision++;
   }
-  return { id: c.id, revision: data.revision + Number(changed), ...view(e, Date.now()) };
+  return {
+    id: row.id,
+    revision: row.revision,
+    created_at: row.created_at,
+    token: await seal("exam", row),
+    ...view(row.state, Date.now()),
+  };
+}
+export async function importAttempt(user: string, token: unknown) {
+  const row = await openAttempt("exam", token);
+  if (!row) throw new Problem("Guest attempt unavailable.");
+  const { error } = await db
+    .from("ielts_exams")
+    .insert({ ...row, owner_id: user, finished: !current(row.state) });
+  if (error?.code === "23505") {
+    const existing = await db
+      .from("ielts_exams")
+      .select("id")
+      .eq("id", row.id)
+      .eq("owner_id", user)
+      .maybeSingle();
+    if (!existing.data)
+      throw new Problem("Finish your existing exam before importing this attempt.", 409);
+  } else if (error) throw error;
+  return { id: row.id };
 }

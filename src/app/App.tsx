@@ -6,7 +6,10 @@ import {
   useLocation,
   useNavigate,
 } from "react-router";
-import Theme from "../Theme";
+import AppImage from "../AppImage";
+import { StudySearch, SavePrompt } from "../Guest";
+import { guestState, saveGuest, hasGuestWork, transferGuest, discardGuest } from "../store";
+import Theme, { restoreTheme } from "../Theme";
 import { ChevronDown, PanelLeft, UserRound } from "lucide-react";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Public, info, Logo, lessons, skills, slugs, icons } from "../Public";
@@ -186,6 +189,7 @@ const menu = [
   ["achievements", "Achievements", "অর্জন", Trophy],
   ["bookmarks", "Bookmarks", "বুকমার্ক", BookMarked],
   ["notes", "Notes", "নোট", Notebook],
+  ["speaking?cue=0", "Cue Cards", "কিউ কার্ড", Notebook],
   ["settings", "Settings", "সেটিংস", Settings],
 ] as any[];
 function Loading() {
@@ -202,6 +206,10 @@ function Loading() {
 function Workspace({ path }: { path: string }) {
   const [data, D] = useState<any>(),
     [error, E] = useState(""),
+    [prompt, promptSave] = useState(""),
+    [importing, setImporting] = useState(false),
+    [offer, setOffer] = useState(() => !!session() && hasGuestWork()),
+    [accountOpen, menuOpen] = useState(false),
     [more, M] = useState(false),
     [compact, collapse] = useState(() => localStorage.rail === "compact"),
     [closed, fold] = useState<number[]>([]),
@@ -211,15 +219,19 @@ function Workspace({ path }: { path: string }) {
   const handle = useRef(session());
   useEffect(() => {
     M(false);
+    menuOpen(false);
   }, [path]);
   useEffect(() => {
-    if (!more) return;
+    if (!more && !accountOpen) return;
     const close = (e: KeyboardEvent) => {
-      if (e.key === "Escape") M(false);
+      if (e.key === "Escape") {
+        M(false);
+        menuOpen(false);
+      }
     };
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
-  }, [more]);
+  }, [more, accountOpen]);
   useEffect(() => {
     let live = true;
     function check() {
@@ -227,14 +239,17 @@ function Workspace({ path }: { path: string }) {
     }
     window.addEventListener("storage", check);
     async function load() {
-      const demo = !handle.current && sessionStorage.demo;
-      if (!handle.current && !demo) {
-        location.replace("/login?next=" + encodeURIComponent(location.pathname));
-        return;
-      }
-      const payload = demo
-        ? { state: JSON.parse(localStorage.ielts || "{}"), demo: true }
+      const payload = !handle.current
+        ? { state: { ...guestState }, guest: true }
         : await api("load");
+      if (live && payload.guest)
+        void api("catalog")
+          .then(({ mockTitles, lesson }) => {
+            if (live) D((d: any) => ({ ...d, mockTitles, lesson }));
+          })
+          .catch(() => {});
+      if (live && !payload.guest)
+        restoreTheme(payload.state.theme || localStorage.getItem("ielts-theme") || "System");
       if (!live) return;
       ref.current = payload.state;
       D({ ...payload, name: payload.profile?.full_name || "Learner" });
@@ -256,8 +271,16 @@ function Workspace({ path }: { path: string }) {
     }
     ref.current = state;
     D((d: any) => ({ ...d, state }));
-    if (data.demo) localStorage.ielts = JSON.stringify(state);
-    else
+    if (data.guest) {
+      saveGuest({
+        ...p,
+        ...(state.completionDays ? { completionDays: state.completionDays } : {}),
+      });
+      if (Object.keys(p).some((k) => /^(mark:|favorite:|saved:)/.test(k) && p[k]))
+        promptSave("Create an account to keep this bookmark across devices.");
+      if (p.ready || Object.keys(p).some((k) => k.startsWith("done:") && page === "study-plan"))
+        promptSave("Create an account to keep your study plan across devices.");
+    } else
       queue.current = queue.current
         .then(() => api("save", state, undefined, handle.current))
         .then(() => E(""))
@@ -310,7 +333,7 @@ function Workspace({ path }: { path: string }) {
       await queue.current;
       if (handle.current) await account("logout");
       remember();
-      location.replace("/login");
+      location.replace("/");
     } catch (e: any) {
       E(e.message);
     }
@@ -328,9 +351,41 @@ function Workspace({ path }: { path: string }) {
           D((d: any) => ({ ...d, profile, name: profile.full_name })),
       }}
     >
-      {data.demo && (
-        <div className="bg-amber-100 text-center p-2 text-sm print:hidden">
-          Browser-only demo · No account or live AI · <button onClick={logout}>Exit demo</button>
+      {offer && (
+        <div className="savePrompt">
+          <span>
+            Save this guest session’s practice, notes, AI conversations and exams to your account?
+            Existing preferences and conflicting drafts take priority.
+          </span>
+          <button
+            disabled={importing}
+            onClick={async () => {
+              setImporting(true);
+              try {
+                await queue.current;
+                const state = await transferGuest(ref.current, handle.current!);
+                ref.current = state;
+                D((d: any) => ({ ...d, state }));
+                setOffer(false);
+                E("");
+              } catch (e: any) {
+                E(e.message);
+              } finally {
+                setImporting(false);
+              }
+            }}
+          >
+            Save my session
+          </button>
+          <button
+            disabled={importing}
+            onClick={() => {
+              discardGuest();
+              setOffer(false);
+            }}
+          >
+            Discard guest session
+          </button>
         </div>
       )}
       {error && (
@@ -341,7 +396,10 @@ function Workspace({ path }: { path: string }) {
       {page === "onboarding" ? (
         <Setup s={s} save={save} />
       ) : (
-        <div className={exam ? "exam" : compact ? "workspace narrowRail" : "workspace"}>
+        <div
+          inert={importing}
+          className={exam ? "exam" : compact ? "workspace narrowRail" : "workspace"}
+        >
           {!exam && (
             <>
               <aside className={more ? "expanded" : ""}>
@@ -373,10 +431,12 @@ function Workspace({ path }: { path: string }) {
                 })}
                 {["admin", "super_admin"].includes(data.role) && <Link to="/admin">Admin</Link>}
                 {data.role === "super_admin" && <Link to="/super-admin">Super Admin</Link>}
-                <button title="Log out" aria-label="Log out" onClick={logout}>
-                  <LogOut size={18} />
-                  <span>Log out</span>
-                </button>
+                {!data.guest && (
+                  <button title="Log out" aria-label="Log out" onClick={logout}>
+                    <LogOut size={18} />
+                    <span>Log out</span>
+                  </button>
+                )}
               </aside>
               <div className="mobile">
                 {links.slice(0, 4)}
@@ -394,7 +454,7 @@ function Workspace({ path }: { path: string }) {
                   className="railToggle"
                   aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
                   onClick={() => {
-                    localStorage.rail = compact ? "full" : "compact";
+                    if (!data.guest) localStorage.rail = compact ? "full" : "compact";
                     collapse(!compact);
                   }}
                 >
@@ -406,23 +466,73 @@ function Workspace({ path }: { path: string }) {
                 <b className="pageTitle">
                   {menu.find((x) => x[0] === active)?.[bn ? 2 : 1] || "IELTS Track AI"}
                 </b>
+                <StudySearch />
                 <div className="row tools">
                   <Theme />
-                  <button onClick={() => save({ language: bn ? "English" : "বাংলা" })}>
-                    {bn ? "English" : "বাংলা"}
-                  </button>
-                  <Link aria-label="Notifications" to="/notifications">
-                    <Bell size={20} />
-                  </Link>
-                  <Link className="userLink" aria-label="Profile" to="/profile">
-                    <UserRound size={18} />
-                    <span>{s.name || data.name}</span>
-                  </Link>
+                  {data.guest ? (
+                    <>
+                      <Link className="loginLink" to="/login">
+                        Log in
+                      </Link>
+                      <Link className="btn createLink" to="/register">
+                        Create account
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      <button onClick={() => save({ language: bn ? "English" : "বাংলা" })}>
+                        {bn ? "English" : "বাংলা"}
+                      </button>
+                      <Link aria-label="Notifications" to="/notifications">
+                        <Bell size={20} />
+                      </Link>
+                      <div
+                        className="accountControl"
+                        onBlur={(e) => {
+                          if (!e.currentTarget.contains(e.relatedTarget)) menuOpen(false);
+                        }}
+                      >
+                        <button
+                          className="userLink"
+                          aria-expanded={accountOpen}
+                          aria-label="Account menu"
+                          onClick={() => menuOpen(!accountOpen)}
+                        >
+                          {s.avatar ? (
+                            <AppImage avatar src={s.avatar} alt="" width={24} height={24} />
+                          ) : (
+                            <UserRound size={18} />
+                          )}
+                          <span>{s.name || data.name}</span>
+                          <ChevronDown size={14} />
+                        </button>
+                        {accountOpen && (
+                          <div>
+                            <Link to="/profile">Profile</Link>
+                            <Link to="/settings">Settings</Link>
+                            <Link to="/results">Test history</Link>
+                            <button onClick={logout}>Log out</button>
+                          </div>
+                        )}
+                      </div>
+                      <button aria-label="Sign out" onClick={logout}>
+                        <LogOut size={16} />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             )}
+            {data.guest && !exam && (
+              <div className="sessionNote">
+                Guest mode · Progress lasts until you refresh or close this tab.
+              </div>
+            )}
+            {prompt && !exam && (
+              <SavePrompt key={prompt} message={prompt} onClose={() => promptSave("")} />
+            )}
             {path === "mock-tests/session/exam" ? (
-              <Exam />
+              <Exam key={location.search} />
             ) : ["practice", "mock-tests", "ai-tutor", "speaking"].includes(page) ? (
               <Practice key={path} path={path} />
             ) : (
@@ -435,7 +545,7 @@ function Workspace({ path }: { path: string }) {
   );
 }
 function Root() {
-  const path = canonical(useLocation().pathname.slice(1).replace(/\/+$/, ""));
+  const path = canonical(useLocation().pathname.slice(1).replace(/\/+$/, "")) || "dashboard";
   useEffect(() => {
     window.scrollTo(0, 0);
     document.title =
@@ -443,11 +553,16 @@ function Root() {
       " | IELTS Track AI";
   }, [path]);
   if (
-    ["", "features", "resources", "how-it-works", "ai-speaking", ...Object.keys(info)].includes(
-      path,
-    )
+    [
+      "welcome",
+      "features",
+      "resources",
+      "how-it-works",
+      "ai-speaking",
+      ...Object.keys(info),
+    ].includes(path)
   )
-    return <Public page={path} />;
+    return <Public page={path === "welcome" ? "" : path} />;
   if (authPages.includes(path)) return <Auth key={path} page={path} />;
   if (!protectedPath(path, lessons.length))
     return (

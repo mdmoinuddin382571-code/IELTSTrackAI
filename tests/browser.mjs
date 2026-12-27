@@ -27,7 +27,10 @@ try {
     assert(!/Unable to load/.test(await p.locator("body").innerText()), path);
   }
   await go("dashboard/progress");
-  await p.waitForURL("**/login?next=*");
+  await p.getByText(/Performance ·/).waitFor();
+  await go("admin");
+  await p.getByText("Welcome to IELTS Track AI").waitFor();
+  assert.equal(await p.locator('a[href="/admin"]').count(), 0);
   await go("bad-path");
   await p.getByText(/404/).waitFor();
   for (let width of [320, 375, 390, 768, 1024, 1280, 1440]) {
@@ -43,16 +46,6 @@ try {
   await p.waitForURL("**/forgot-password");
   await p.goForward();
   await p.waitForURL("**/login*");
-  await p.evaluate(() => {
-    sessionStorage.demo = "yes";
-    localStorage.ielts = JSON.stringify({
-      ready: true,
-      type: "Academic",
-      target: 7,
-      minutes: 30,
-      exam: "2027-02-01",
-    });
-  });
   for (let path of "dashboard dashboard/progress dashboard/study-plan practice practice/reading practice/writing practice/listening practice/speaking mock-tests ai-tutor learning-library vocabulary grammar achievements settings profile practice/reading/0".split(
     " ",
   )) {
@@ -81,9 +74,8 @@ try {
   await p.getByRole("button", { name: /Favorite Part 3/ }).click();
   await p.getByRole("button", { name: /Bookmark Part 3/ }).click();
   await p.getByRole("button", { name: "Mark complete" }).click();
-  await p.reload();
   await p.getByRole("button", { name: "Completed" }).waitFor();
-  await go("learn");
+  await p.locator('aside a[href="/learn"]').click();
   for (const name of ["Favorites", "Recent", "Bookmarks", "Completed"]) {
     await p.getByRole("button", { name, exact: true }).click();
     await p.getByRole("heading", { name: /comparing generations/ }).waitFor();
@@ -92,11 +84,14 @@ try {
   await p.getByLabel("Theme").selectOption("Dark");
   await p.getByLabel("Collapse sidebar").click();
   await p.getByLabel("Save Cooling the city").click();
-  await p.reload();
   await p.getByLabel("Expand sidebar").click();
   assert.equal(await p.locator("html").getAttribute("data-theme"), "dark");
   await p.getByLabel("Drill status").selectOption("Saved");
   assert.equal(await p.locator(".drill").count(), 1);
+  assert.equal(await p.evaluate(() => localStorage.length + sessionStorage.length), 0);
+  await p.reload();
+  await p.getByLabel("Drill status").selectOption("Saved");
+  assert.equal(await p.locator(".drill").count(), 0);
   await go("speaking");
   await p.getByLabel("Search drills").fill("journey");
   await p.getByText("Use prompt", { exact: false }).click();

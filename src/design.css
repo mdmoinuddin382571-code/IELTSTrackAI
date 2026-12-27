@@ -1195,3 +1195,281 @@ footer {
     display: none;
   }
 }
+.studySearch {
+  position: relative;
+  flex: 1;
+  max-width: 360px;
+  min-width: 100px;
+}
+.studySearch > svg {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  color: var(--muted);
+}
+.workspace main .studySearch input {
+  height: 41px;
+  border-radius: 22px;
+  padding: 0 12px 0 40px;
+  font-size: 14px;
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--line);
+}
+.studySearch > div {
+  position: absolute;
+  top: 46px;
+  width: 100%;
+  min-width: 210px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px #0b1d4529;
+  border: 1px solid var(--line);
+  z-index: 10;
+  max-height: 55vh;
+  overflow: auto;
+}
+.studySearch a {
+  display: block;
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.studySearch a:hover,
+.studySearch a:focus {
+  background: var(--raised);
+}
+.studyBar .tools .loginLink {
+  border: 0;
+  background: none;
+  padding: 0 10px;
+  font-weight: 600;
+}
+.studyBar .tools .createLink {
+  border: none;
+  color: white;
+  min-height: 40px;
+  white-space: nowrap;
+}
+.sessionNote {
+  margin: -6px 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.savePrompt {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 15px 20px;
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--ink);
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+.savePrompt span {
+  flex: 1 1 290px;
+}
+.savePrompt a,
+.savePrompt button,
+.guestHome > .row a {
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 600;
+}
+.guestHome.bento {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.workspace .guestHome .welcome {
+  padding-right: 42%;
+  margin-bottom: 6px;
+}
+.workspace .guestHome .welcome h2 {
+  margin: 0 0 12px;
+  font-size: clamp(30px, 2.7vw, 44px);
+}
+.workspace .guestHome .welcome p {
+  color: inherit;
+  line-height: 1.55;
+  margin-bottom: 22px;
+  max-width: 460px;
+}
+.guestHome .welcome .btn.light {
+  background: var(--surface);
+  color: var(--ink);
+  border: 0;
+}
+.guestHome h3 {
+  margin: 0;
+  font-size: 21px;
+}
+.guestHome .skillDeck {
+  margin-bottom: 10px;
+}
+.guestHome .skillDeck h3 {
+  margin: 14px 0 4px;
+}
+.toolGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.toolGrid a {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border: 1px solid var(--line);
+  padding: 17px 18px;
+  background: var(--surface);
+  border-radius: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-size: 15px;
+  box-shadow: var(--shadow);
+}
+.toolGrid svg:first-child {
+  color: var(--blue);
+  flex: none;
+}
+.toolGrid svg:last-child {
+  color: var(--muted);
+  margin-left: auto;
+  flex: none;
+}
+.toolGrid a:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+@media (max-width: 1180px) {
+  .studyBar .pageTitle {
+    display: none;
+  }
+  .toolGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workspace .guestHome .welcome {
+    padding-right: 32%;
+  }
+}
+@media (max-width: 760px) {
+  .studyBar {
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+  .studySearch {
+    order: 4;
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .workspace .guestHome .welcome {
+    padding: 25px 17% 25px 20px;
+  }
+  .guestHome .welcome .btn {
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  .guestHome .welcome:before {
+    background: linear-gradient(90deg, #c6eaff 10%, #c6eaffed 55%, #c6eaff60);
+  }
+  .tools .loginLink,
+  .studyBar .tools .createLink {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .toolGrid a {
+    padding: 13px;
+    font-size: 14px;
+    gap: 9px;
+  }
+  .guestHome .skillDeck small {
+    font-size: 12px;
+  }
+  .guestHome .skillDeck h3 {
+    font-size: 16px;
+  }
+}
+@media (max-width: 560px) {
+  .toolGrid {
+    grid-template-columns: 1fr;
+  }
+  .studyBar .logo span {
+    display: none;
+  }
+  .workspace .guestHome .welcome {
+    padding-right: 20px;
+  }
+  .workspace .guestHome .welcome p {
+    font-size: 14px;
+  }
+  .guestHome .welcome .btn {
+    gap: 5px;
+  }
+  .guestHome .welcome .btn svg:last-child {
+    display: none;
+  }
+  .guestHome.bento {
+    gap: 12px;
+  }
+  .guestHome .skillDeck img.skillArt {
+    width: 30%;
+  }
+  .workspace .guestHome .skillDeck .panel {
+    padding: 14px;
+  }
+}
+.accountControl {
+  position: relative;
+}
+.accountControl .userLink {
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  border-radius: 30px;
+  border: 1px solid var(--line);
+  height: 39px;
+}
+.accountControl img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.accountControl > div {
+  position: absolute;
+  right: 0;
+  top: 44px;
+  z-index: 12;
+  width: 178px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 10px;
+  box-shadow: 0 12px 28px #0b1d4526;
+}
+.accountControl > div > * {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+}
+.accountControl > div > *:hover {
+  background: var(--raised);
+}
+@media (max-width: 760px) {
+  .tools .accountControl .userLink {
+    padding: 0 9px;
+  }
+  .tools .accountControl .userLink svg:last-child {
+    display: none;
+  }
+  .studyBar .tools:has(.accountControl) > button {
+    padding: 0 6px;
+  }
+}

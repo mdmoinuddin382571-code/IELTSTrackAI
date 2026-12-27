@@ -12,7 +12,7 @@ function speak(text: string) {
   speechSynthesis.speak(u);
 }
 export default function Practice({ path }: { path: string }) {
-  const { s, save, demo, bn, mockTitles } = useStudent(),
+  const { s, save, bn, mockTitles } = useStudent(),
     nav = useNavigate();
   const [page, skill, id] = path.split("/"),
     i = slugs.indexOf(skill),
@@ -160,15 +160,11 @@ export default function Practice({ path }: { path: string }) {
           Reading · 3 short answers · 5 minutes per test. No pausing or hints. Your timer continues
           if you leave. Opening another test resumes an active attempt. Desktop recommended.
         </p>
-        {demo ? (
-          <Link to="/login">Sign in for server-timed tests →</Link>
-        ) : (
-          ((mockTitles || []) as string[]).map((x, j) => (
-            <Link key={x} className="panel row" to={`/mock-tests/${j}/session/current`}>
-              <h3>{x}</h3>Start test →
-            </Link>
-          ))
-        )}
+        {((mockTitles || []) as string[]).map((x, j) => (
+          <Link key={x} className="panel row" to={`/mock-tests/${j}/session/current`}>
+            <h3>{x}</h3>Start test →
+          </Link>
+        ))}
       </>
     );
   }
@@ -211,11 +207,6 @@ export default function Practice({ path }: { path: string }) {
           <Link className="panel mb-5" to="/mock-tests?module=Speaking">
             Full Speaking test · 3 parts · 13 minutes →
           </Link>
-        )}
-        {demo && (
-          <p>
-            AI requires a live account. <Link to="/login">Sign in →</Link>
-          </p>
         )}
         <div className="panel">
           {voice && (
@@ -328,7 +319,7 @@ export default function Practice({ path }: { path: string }) {
                 onChange={(e) => Q(e.target.value)}
               />
               <div className="flex flex-wrap gap-4">
-                <button disabled={busy || !query.trim() || demo} className="btn" onClick={send}>
+                <button disabled={busy || !query.trim()} className="btn" onClick={send}>
                   {busy ? "Processing…" : "Send"}
                 </button>
                 {voice && messages.length > 2 && (
@@ -506,7 +497,7 @@ export default function Practice({ path }: { path: string }) {
             Submit
           </button>{" "}
           {write && (
-            <button disabled={busy || !answers[0] || demo} onClick={() => submit(true)}>
+            <button disabled={busy || !answers[0]} onClick={() => submit(true)}>
               {busy ? "Assessing…" : "Submit for AI assessment"}
             </button>
           )}

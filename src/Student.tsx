@@ -1,3 +1,4 @@
+import GuestDashboard, { SavePrompt } from "./Guest";
 import AppImage from "./AppImage";
 import Library from "./Library";
 import Management from "./Management";
@@ -72,7 +73,7 @@ function Admin({ superuser }: { superuser: boolean }) {
   );
 }
 export default function Student({ path }: { path: string }) {
-  const { s, save, bn, name, profile, announcement, lesson, demo } = useStudent();
+  const { s, save, bn, name, profile, announcement, lesson, guest } = useStudent();
   const [page, id] = path.split("/"),
     [date, A] = useState(day()),
     [value, V] = useState(""),
@@ -81,7 +82,7 @@ export default function Student({ path }: { path: string }) {
   const [exams, setExams] = useState<any[]>();
   const [examError, setExamError] = useState("");
   useEffect(() => {
-    if (demo || !s.ready || id || !["dashboard", "progress", "results"].includes(page)) return;
+    if (!s.ready || id || !["dashboard", "progress", "results"].includes(page)) return;
     let live = true;
     api("exam", { action: "list" })
       .then(({ list }) => {
@@ -93,7 +94,7 @@ export default function Student({ path }: { path: string }) {
     return () => {
       live = false;
     };
-  }, [demo, s.ready, page, id]);
+  }, [guest, s.ready, page, id]);
   const results: any[] = s.results || [],
     completed = Object.keys(s).filter((k) => k.startsWith("done:") && s[k]),
     xp = completed.length * 10 + new Set(results.map((r) => r.title)).size * 25,
@@ -101,6 +102,15 @@ export default function Student({ path }: { path: string }) {
   const remaining = Math.ceil((Date.parse(s.exam) - Date.parse(day())) / 86400000);
   if (page === "admin" || page === "super-admin")
     return <Admin superuser={page === "super-admin"} />;
+  if (guest && page === "dashboard") return <GuestDashboard exams={exams} />;
+  if (guest && ["settings", "profile"].includes(page))
+    return (
+      <section className="panel">
+        <h2>Guest preferences</h2>
+        <Link to="/onboarding">Set study goals and preferences →</Link>
+        <SavePrompt message="Log in to manage your personal profile." />
+      </section>
+    );
   if (["settings", "profile"].includes(page)) return <Settings />;
   if (page === "dashboard" && !s.ready)
     return (
@@ -115,7 +125,7 @@ export default function Student({ path }: { path: string }) {
             Set up my study plan →
           </Link>
         </section>
-        {!demo && (
+        {!guest && (
           <Link className="panel mt-5" to="/settings">
             Protect your account · Check recovery methods →
           </Link>
@@ -259,12 +269,13 @@ export default function Student({ path }: { path: string }) {
           {report.mode} · {new Date(report.date).toLocaleString()}
         </label>
         <h2>{report.title}</h2>
+        {guest && <SavePrompt result />}
         <h3>
           {report.score != null
             ? `${report.score} / ${report.keys.length} correct`
             : "Practice submission"}
         </h3>
-        <p>Target {s.target} · No complete overall assessment</p>
+        {s.target && <p>Target {s.target} · No complete overall assessment</p>}
         <p className="whitespace-pre-wrap">{report.text}</p>
         {report.questions?.map((q: string, j: number) => (
           <div key={j}>
@@ -304,9 +315,10 @@ export default function Student({ path }: { path: string }) {
   const history = (
     <div className="panel">
       <h3>Recent examinations</h3>
-      {demo ? (
-        <p>Sign in to save exam results.</p>
-      ) : !exams ? (
+      {guest && (
+        <SavePrompt message="Log in to access previous test results. This session’s results appear below." />
+      )}
+      {!exams ? (
         <p role="status">{examError || "Loading examinations…"}</p>
       ) : !exams.length ? (
         <Link to="/mock-tests">Set up your first mock test →</Link>
@@ -424,32 +436,32 @@ export default function Student({ path }: { path: string }) {
     </div>
   );
   const guidance = (
-    <div className="panel guidance">
+    <div id="guidance" className="panel guidance">
       <h3>
         <Sparkles /> AI recommendations
       </h3>
       <button
         className="btn"
-        disabled={demo || msg === "Generating…"}
+        disabled={msg === "Generating…"}
         onClick={async () => {
           M("Generating…");
           try {
-            M(
-              (
-                await api(
-                  "ai",
-                  JSON.stringify({
-                    date,
-                    minutes,
-                    tasks,
-                    target: s.target,
-                    language: s.language,
-                    scores: results.slice(0, 5).map((r) => [r.skill, r.score, r.keys?.length]),
-                  }),
-                  "plan",
-                )
-              ).text,
-            );
+            const advice = (
+              await api(
+                "ai",
+                JSON.stringify({
+                  date,
+                  minutes,
+                  tasks,
+                  target: s.target,
+                  language: s.language,
+                  scores: results.slice(0, 5).map((r) => [r.skill, r.score, r.keys?.length]),
+                }),
+                "plan",
+              )
+            ).text;
+            M(advice);
+            save({ guidance: advice });
           } catch (e: any) {
             M(e.message);
           }
@@ -458,19 +470,16 @@ export default function Student({ path }: { path: string }) {
         Get study guidance
       </button>
       <p role="status" className="whitespace-pre-wrap">
-        {demo ? (
-          <Link to="/login">Sign in for AI guidance →</Link>
-        ) : (
-          msg || "Get a personalized plan based on your goals and recent practice."
-        )}
+        {msg || s.guidance || "Get a personalized plan based on your goals and recent practice."}
       </p>
     </div>
   );
   if (page === "study-plan")
     return (
       <div className="grid gap-5">
+        {location.hash === "#guidance" && guidance}
         {plan}
-        {guidance}
+        {location.hash !== "#guidance" && guidance}
       </div>
     );
 
@@ -502,11 +511,13 @@ export default function Student({ path }: { path: string }) {
         <AppImage className="campus" src="/campus.webp" alt="" width={1920} height={640} />
         <span>
           <CalendarDays size={16} /> {s.type} ·{" "}
-          {remaining === 0
-            ? "Exam today"
-            : remaining > 0
-              ? `${remaining} days to your exam`
-              : "Exam date passed"}
+          {!s.exam
+            ? "Exam date not set"
+            : remaining === 0
+              ? "Exam today"
+              : remaining > 0
+                ? `${remaining} days to your exam`
+                : "Exam date passed"}
         </span>
         <h2>
           {bn ? "স্বাগতম" : "Welcome"}, {s.name || name}!
@@ -519,7 +530,7 @@ export default function Student({ path }: { path: string }) {
           <ArrowRight size={18} />
         </Link>
       </section>
-      {!demo && !profile?.email && !profile?.phone && (
+      {!guest && !profile?.email && !profile?.phone && (
         <Link className="panel col-span-full" to="/settings">
           Add a verified recovery method so you can reset your password →
         </Link>
@@ -546,8 +557,8 @@ export default function Student({ path }: { path: string }) {
               </div>
               <h3>{t}</h3>
               <small>
-                Target {s.targets?.[i] || s.target} · {attempts}{" "}
-                {attempts === 1 ? "drill" : "drills"}
+                {s.target && `Target ${s.targets?.[i] || s.target} · `}
+                {attempts} {attempts === 1 ? "drill" : "drills"}
                 {latest && <strong className="block">Est. band {latest.band}</strong>}
               </small>
             </Link>
@@ -592,7 +603,7 @@ export default function Student({ path }: { path: string }) {
           <small>Overall band</small>
           <h3>{estimate ? "Self-estimate" : "Not assessed"}</h3>
           <span>
-            <Target size={17} /> Target {s.target}
+            <Target size={17} /> {s.target ? `Target ${s.target}` : "Target not set"}
           </span>
         </div>
       </Link>

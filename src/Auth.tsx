@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Eye, EyeOff } from "lucide-react";
 import { Logo, Photos, lessons } from "./Public";
-import { account, remember, goDemo } from "./store";
+import { account, remember } from "./store";
 import { destination } from "./routes";
 export function Password({ label = "Password", current = false, field = "password" }) {
   const [show, toggle] = useState(false);
@@ -81,6 +81,7 @@ export default function Auth({ page }: { page: string }) {
         </Link>
       </article>
     );
+  const navigate = useNavigate();
   const next = destination(
     new URLSearchParams(location.search).get("next") || sessionStorage.getItem("destination"),
     lessons.length,
@@ -123,7 +124,7 @@ export default function Auth({ page }: { page: string }) {
                 const persist = register || !!values.remember;
                 const { handle } = await account(page, { ...values, remember: persist });
                 remember(handle, persist);
-                location.replace(next);
+                navigate(next, { replace: true });
                 return;
               }
             } catch (e: any) {
@@ -224,9 +225,9 @@ export default function Auth({ page }: { page: string }) {
             {login ? "Create a free account" : "Back to sign in"}
           </Link>
         </p>
-        <button className="btn light" onClick={goDemo}>
-          Explore browser-only demo →
-        </button>
+        <Link className="btn light" to="/">
+          Continue as guest →
+        </Link>
       </div>
       <Photos />
     </main>

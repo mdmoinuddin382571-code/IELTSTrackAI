@@ -44,17 +44,19 @@ try {
       failures.push(`Invalid image response: ${r.status()} at ${page.url()}`);
   });
   if (local) {
+    let state = { ready: true };
     // Isolated build fixture. No production session, account or database is used.
     await page.route("**/*", (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) {
         if (url.pathname.endsWith("/work")) {
-          const { op } = route.request().postDataJSON();
+          const { op, value } = route.request().postDataJSON();
+          if (op === "save") state = value;
           const json =
             op === "load"
               ? {
                   role: "super_admin",
-                  state: { ready: true },
+                  state,
                   profile: { full_name: "QA", sessions: [] },
                 }
               : op === "users"
@@ -73,7 +75,7 @@ try {
     else await page.goto(`${origin}/${path}`);
     await page.locator(selector).first().waitFor();
     assert.equal(new URL(page.url()).pathname, "/" + path);
-    if (path === "") {
+    if (path === "welcome") {
       assert.equal(await page.locator(".portrait .learner").count(), 1);
       assert.equal(await page.locator(".skillGrid img").count(), 4);
     }
@@ -105,8 +107,8 @@ try {
   }
   for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 850 });
-    await audit("", "header");
-    await audit("", "header", true);
+    await audit("", ".guestHome");
+    await audit("", ".guestHome", true);
     await page.evaluate(async (files) => {
       for (const file of files) {
         const img = new Image();
@@ -116,6 +118,7 @@ try {
       }
     }, files);
     for (const path of [
+      "welcome",
       "features",
       "resources",
       "how-it-works",
@@ -131,19 +134,12 @@ try {
     ])
       await audit(path, "header,main");
     if (!local) continue;
-    await page.evaluate(() => {
-      sessionStorage.demo = "yes";
-      localStorage.ielts = JSON.stringify({
-        ready: true,
-        type: "Academic",
-        minutes: 30,
-        target: 7,
-      });
-    });
     for (const path of "dashboard dashboard/progress dashboard/study-plan practice practice/reading practice/reading/0 practice/writing practice/writing/0 practice/listening practice/listening/0 practice/speaking mock-tests ai-tutor learning-library learn/0 vocabulary grammar achievements notifications results bookmarks notes settings profile".split(
       " ",
     ))
       await audit(path, ".workspace main");
+    await page.evaluate(() => sessionStorage.setItem("ielts-session", "local-fixture"));
+    await audit("profile", "input[type=file]");
     await page.locator("input[type=file]").setInputFiles("public/student1.webp");
     await page.locator('img[alt="Profile photo"]').waitFor();
     await audit("profile", 'img[alt="Profile photo"]', true);

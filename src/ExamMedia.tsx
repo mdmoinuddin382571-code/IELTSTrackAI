@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Play } from "lucide-react";
-import { api } from "./store";
+import { api, session, temporaryClips as clips } from "./store";
 import { clock } from "./Exam";
 export function ListeningPlayer({
   data,
@@ -100,6 +100,102 @@ export function ListeningPlayer({
     </div>
   );
 }
+
+export function Clip({
+  id,
+  part,
+  blob = clips.get(id + ":" + part),
+}: {
+  id: string;
+  part: number;
+  blob?: Blob;
+}) {
+  const [url, setUrl] = useState(""),
+    [message, setMessage] = useState(""),
+    [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!blob) return;
+    const src = URL.createObjectURL(blob);
+    setUrl(src);
+    return () => URL.revokeObjectURL(src);
+  }, [blob]);
+  async function manage(action: string) {
+    if (
+      action === "save" &&
+      !confirm(
+        "Save this recording privately in your account? This replaces any previous recording for this part.",
+      )
+    )
+      return;
+    if (action === "remove" && !confirm("Delete the account copy of this recording?")) return;
+    setBusy(true);
+    try {
+      let audio;
+      if (action === "save" && blob) {
+        if (blob.size > 4000000)
+          throw Error("Recording exceeds 4 MB. Download the temporary copy instead.");
+        audio = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(Error("Cannot read recording."));
+          reader.readAsDataURL(blob);
+        });
+      }
+      const response = await api("recording", {
+        action,
+        id,
+        part,
+        audio,
+        consent: action === "save",
+      });
+      if (action === "read" && response.audio) setUrl(response.audio);
+      if (action === "remove" && url.startsWith("data:")) setUrl("");
+      setMessage(
+        action === "read"
+          ? response.audio
+            ? "Account copy loaded."
+            : "No account recording."
+          : action === "save"
+            ? "Recording saved."
+            : "Account recording removed.",
+      );
+    } catch (e: any) {
+      setMessage(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-wrap gap-3 items-center my-2">
+      {url && (
+        <>
+          <audio aria-label={`Part ${part + 1} recording`} src={url} controls />
+          <a download={`part-${part + 1}`} href={url}>
+            Download recording
+          </a>
+        </>
+      )}
+      {session() && (
+        <>
+          {blob && (
+            <button disabled={busy} onClick={() => manage("save")}>
+              Save temporary recording to account
+            </button>
+          )}
+          <button disabled={busy} onClick={() => manage("read")}>
+            Load saved recording
+          </button>
+          {url.startsWith("data:") && (
+            <button disabled={busy} onClick={() => manage("remove")}>
+              Delete saved recording
+            </button>
+          )}
+        </>
+      )}
+      <small role="status">{message}</small>
+    </div>
+  );
+}
 export function Recorder({
   part,
   prompt,
@@ -119,7 +215,7 @@ export function Recorder({
 }) {
   const [msg, M] = useState(""),
     [recording, R] = useState(false),
-    [url, U] = useState(""),
+    [blob, U] = useState(() => clips.get(id + ":" + part)),
     [follow, F] = useState(""),
     [busy, B] = useState(false),
     [base, setBase] = useState(elapsed);
@@ -143,12 +239,6 @@ export function Recorder({
       window.speechSynthesis?.cancel();
     };
   }, []);
-  useEffect(
-    () => () => {
-      if (url) URL.revokeObjectURL(url);
-    },
-    [url],
-  );
   useEffect(() => {
     if (remaining <= 0 && recording) stop();
   }, [remaining, recording]);
@@ -160,10 +250,13 @@ export function Recorder({
         return;
       }
       const chunks: Blob[] = [];
-      const r = (rec.current = new MediaRecorder(stream));
+      const r = (rec.current = new MediaRecorder(stream, { audioBitsPerSecond: 48000 }));
       r.ondataavailable = (e) => chunks.push(e.data);
       r.onstop = () => {
-        if (alive.current) U(URL.createObjectURL(new Blob(chunks, { type: r.mimeType })));
+        const clip = new Blob(chunks, { type: r.mimeType.split(";")[0] });
+        if (!clip.size) return;
+        clips.set(id + ":" + part, clip);
+        if (alive.current) U(clip);
       };
       r.start();
       R(true);
@@ -198,8 +291,8 @@ export function Recorder({
         {prep ? `Preparation ${clock(60 - seconds)}` : `Speaking ${clock(Math.max(0, remaining))}`}
       </b>
       <p>
-        Audio is temporary. Download it before switching parts. Only your transcript is submitted.
-        Browser transcription may process audio remotely.
+        Recordings stay in this tab unless you download or explicitly save one. Only your transcript
+        is assessed. Browser transcription may process audio remotely.
       </p>
       <div className="flex flex-wrap gap-2">
         <button
@@ -222,14 +315,7 @@ export function Recorder({
         </button>
         {practice && <button onClick={() => setBase(elapsed)}>Restart part timer</button>}
       </div>
-      {url && (
-        <>
-          <audio src={url} controls />
-          <a download={`${id}-${part + 1}.webm`} href={url}>
-            Download recording
-          </a>
-        </>
-      )}
+      <Clip id={id} part={part} blob={blob} />
       {part !== 1 && (
         <button
           disabled={busy || !value.trim() || recording}

@@ -1,3 +1,5 @@
+import { session, memoryCache } from "./store";
+import { SavePrompt } from "./Guest";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -12,7 +14,7 @@ import {
 } from "lucide-react";
 import { Logo } from "./Public";
 import { run, durations } from "./ExamLobby";
-import { ListeningPlayer, Recorder } from "./ExamMedia";
+import { Clip, ListeningPlayer, Recorder } from "./ExamMedia";
 import type { Draft, Module } from "../supabase/functions/server/exam/engine";
 import type { Item } from "../supabase/functions/server/exam/bank";
 export const clock = (sec: number) =>
@@ -168,6 +170,7 @@ function Report({
 }) {
   return (
     <div className="examReport">
+      {!session() && <SavePrompt result />}
       <h2>{data.incomplete ? "Incomplete · Speaking responses missing" : "Exam report"}</h2>
       <p>
         {data.academic ? "Academic" : "General Training"} ·{" "}
@@ -209,6 +212,7 @@ function Report({
                         {q.number}. {q.prompt}
                       </strong>
                       <p className="whitespace-pre-wrap">{r.draft.answers[i] || "Unanswered"}</p>
+                      {r.module === "Speaking" && <Clip id={data.id} part={i} />}
                       {r.score != null && (
                         <div className="answerNote">
                           {r.correct[i] ? "Correct" : "Review"} ·{" "}
@@ -250,6 +254,7 @@ export default function Exam() {
     saving = useRef(false),
     pending = useRef(0),
     auto = useRef(false);
+  const backup = session() ? sessionStorage : memoryCache;
   const cache = "draft:" + id;
   function change(p: Partial<Draft>) {
     const d = { ...local.current!, ...p };
@@ -258,7 +263,7 @@ export default function Exam() {
     F(d);
     S("Saving…");
     try {
-      sessionStorage.setItem(
+      backup.setItem(
         cache,
         JSON.stringify({ start: latest.current?.start, revision: latest.current?.revision, d }),
       );
@@ -292,10 +297,10 @@ export default function Exam() {
         let d = result.draft;
         dirty.current = false;
         if (!before && result.start) {
-          const cached = JSON.parse(sessionStorage.getItem(cache) || "null");
+          const cached = JSON.parse(backup.getItem(cache) || "null");
           if (
             cached?.start === result.start &&
-            cached.revision === result.revision &&
+            (backup === memoryCache || cached.revision === result.revision) &&
             cached.d.answers.length === result.draft.answers.length
           ) {
             d = cached.d;
@@ -308,17 +313,17 @@ export default function Exam() {
         C(false);
         H(false);
         auto.current = false;
-        if (!dirty.current) sessionStorage.removeItem(cache);
+        if (!dirty.current) backup.removeItem(cache);
       } else if (snapshot === local.current && action !== "read") {
         dirty.current = false;
-        sessionStorage.removeItem(cache);
+        backup.removeItem(cache);
       } else if (dirty.current && local.current) {
-        sessionStorage.setItem(
+        backup.setItem(
           cache,
           JSON.stringify({ start: result.start, revision: result.revision, d: local.current }),
         );
       }
-      S(dirty.current ? "Saving…" : "Saved");
+      S(dirty.current ? "Saving…" : backup === memoryCache ? "Session only" : "Saved");
     } catch (err: any) {
       E(err.message);
       S("Not synced");
@@ -360,7 +365,7 @@ export default function Exam() {
   }, []);
   const warning = error && (
     <div className="examError" role="alert">
-      {error} <button onClick={() => location.reload()}>Reconnect</button>
+      {error} <button onClick={() => sync("read")}>Reconnect</button>
     </div>
   );
   if (!data || !draft || !data.start)

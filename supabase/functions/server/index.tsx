@@ -1,4 +1,6 @@
-import { exam } from "./exam/service.ts";
+import { recording } from "./exam/recording.ts";
+import { openAttempt, seal } from "./exam/envelope.ts";
+import { exam, guestExam, importAttempt } from "./exam/service.ts";
 import { Hono } from "npm:hono";
 import { cors } from "npm:hono/cors";
 import { logger } from "npm:hono/logger";
@@ -65,19 +67,40 @@ app.post("/make-server-15330f1a/account", async (c) => {
   return c.json(await account(op, value || {}, handle || "", ip));
 });
 app.post("/make-server-15330f1a/work", async (c) => {
-  const { op, value, id, handle } = await c.req.json<{
+  c.header("Cache-Control", "no-store");
+  const { op, value, id, handle, guest, token } = await c.req.json<{
     op: string;
     value: unknown;
     id: string | number;
+    guest?: boolean;
+    token?: string;
     handle?: string;
   }>();
-  const { user } = await authenticate(handle || "");
-  const key = "student:" + user.id,
-    role = user.app_metadata.role || "student",
+  const ip = c.req.header("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+  const publicRequest = guest === true && !handle;
+  if (publicRequest) {
+    if (!["exam", "ai", "start", "answer", "finish", "catalog"].includes(op))
+      throw new Problem("Account required.", 403);
+    if (op === "exam") return c.json(await guestExam(value, ip, token));
+    if (op === "catalog")
+      return c.json({
+        mockTitles: await Promise.all(
+          tests.map(async (t, i) => ((await kv.get("mockContent:" + i)) || t)[0]),
+        ),
+        lesson: await kv.get("lesson"),
+      });
+    if (op === "ai") await limit("guest-ai-global", 500, 3600);
+  }
+  const user = publicRequest ? null : (await authenticate(handle || "")).user;
+  const userId = user?.id ?? "guest:" + ip;
+  if (user && op === "recording") return c.json(await recording(user.id, value));
+  if (op === "importExam" && !publicRequest) return c.json(await importAttempt(userId, value));
+  const key = "student:" + userId,
+    role = user?.app_metadata.role || "student",
     superuser = role === "super_admin",
     admin = superuser || role === "admin";
-  if (op === "exam") return c.json(await exam(user.id, value, admin));
-  const session = "mock:" + user.id;
+  if (op === "exam") return c.json(await exam(userId, value, admin));
+  const session = "mock:" + userId;
   const now = Date.now();
   if (admin && op === "users") {
     const page = typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : 1;
@@ -98,14 +121,14 @@ app.post("/make-server-15330f1a/work", async (c) => {
         role: u.app_metadata.role || "student",
         created: u.created_at,
         suspended: Date.parse(String(Reflect.get(u, "banned_until"))) > now,
-        self: u.id === user.id,
+        self: u.id === userId,
       })),
     });
   }
   if (
     admin &&
     typeof id === "string" &&
-    id !== user.id &&
+    id !== userId &&
     (op === "suspend" || op === "reactivate" || op === "role")
   ) {
     const target = (await db.auth.admin.getUserById(id)).data.user;
@@ -128,7 +151,7 @@ app.post("/make-server-15330f1a/work", async (c) => {
     await kv.set("audit:" + crypto.randomUUID(), {
       op,
       now,
-      user: user.id,
+      user: userId,
       target: id,
       previous,
       role: op === "role" ? value : null,
@@ -151,12 +174,12 @@ app.post("/make-server-15330f1a/work", async (c) => {
       value.slice(4, 6),
       value.slice(6),
     ]);
-    await kv.set("audit:" + crypto.randomUUID(), { op, id, now, user: user.id });
+    await kv.set("audit:" + crypto.randomUUID(), { op, id, now, user: userId });
     return c.json({ ok: true });
   }
   const content = () =>
     Promise.all(tests.map(async (fallback, i) => (await kv.get("mockContent:" + i)) || fallback));
-  if (op === "load")
+  if (op === "load" && user)
     return c.json({
       profile: await profile(user),
       announcement: await kv.get("announcement"),
@@ -201,10 +224,10 @@ app.post("/make-server-15330f1a/work", async (c) => {
       (superuser && op === "model" && /^[\w.-]+\/[\w.-]+$/.test(value)))
   ) {
     await kv.set(op, value);
-    await kv.set("audit:" + crypto.randomUUID(), { op, now, user: user.id });
+    await kv.set("audit:" + crypto.randomUUID(), { op, now, user: userId });
     return c.json({ ok: true });
   }
-  let m = await kv.get(session);
+  let m = publicRequest ? await openAttempt("mini", token) : await kv.get(session);
   if (op === "start" && !m && typeof id === "number" && [0, 1, 2].includes(id)) {
     m = {
       id,
@@ -212,7 +235,7 @@ app.post("/make-server-15330f1a/work", async (c) => {
       end: now + 300000,
       answers: ["", "", ""],
     };
-    await kv.set(session, m);
+    if (!publicRequest) await kv.set(session, m);
   }
   if (m && ["start", "answer", "finish"].includes(op)) {
     const [title, text, ...pairs]: [string, string, ...string[][]] = m.content || tests[m.id];
@@ -226,7 +249,7 @@ app.post("/make-server-15330f1a/work", async (c) => {
       value.every((a) => typeof a === "string" && a.length <= 100)
     ) {
       m.answers = value;
-      await kv.set(session, m);
+      if (!publicRequest) await kv.set(session, m);
     }
     if (now >= m.end || op === "finish") {
       const result = {
@@ -242,11 +265,20 @@ app.post("/make-server-15330f1a/work", async (c) => {
         date: now,
         score: keys.filter((k, i) => k.toLowerCase() === m.answers[i].trim().toLowerCase()).length,
       };
-      await kv.set("report:" + user.id + ":" + m.end, result);
-      await kv.del(session);
+      if (!publicRequest) await kv.set("report:" + userId + ":" + m.end, result);
+      if (!publicRequest) await kv.del(session);
       return c.json({ result });
     }
-    return c.json({ id: m.id, end: m.end, answers: m.answers, now, title, text, questions });
+    return c.json({
+      token: publicRequest ? await seal("mini", m) : undefined,
+      id: m.id,
+      end: m.end,
+      answers: m.answers,
+      now,
+      title,
+      text,
+      questions,
+    });
   }
   if (
     op === "ai" &&
@@ -256,18 +288,20 @@ app.post("/make-server-15330f1a/work", async (c) => {
     value.length <= 16000
   ) {
     if (m && now < m.end) return c.json({ error: "Finish your mock before using AI." }, 403);
-    const active = await db
-      .from("ielts_exams")
-      .select("id")
-      .eq("owner_id", user.id)
-      .eq("finished", false)
-      .maybeSingle();
-    if (active.error) return c.json({ error: "Unable to verify exam status." }, 503);
-    if (active.data)
-      return c.json({ error: "Finish your active examination before using AI." }, 403);
+    if (!publicRequest) {
+      const active = await db
+        .from("ielts_exams")
+        .select("id")
+        .eq("owner_id", userId)
+        .eq("finished", false)
+        .maybeSingle();
+      if (active.error) return c.json({ error: "Unable to verify exam status." }, 503);
+      if (active.data)
+        return c.json({ error: "Finish your active examination before using AI." }, 403);
+    }
     const api = Deno.env.get("OPENROUTER_API_KEY");
     if (!api) return c.json({ error: "OpenRouter configuration required." }, 503);
-    await limit("ai:" + user.id, 40, 3600);
+    await limit("ai:" + userId, 40, 3600);
     const prompts = {
       examiner:
         "Ask only ONE brief natural follow-up IELTS speaking question in English based on the conversation. No feedback.",

@@ -100,7 +100,7 @@ export default function Settings() {
       const result = demo ? null : await account(op, fields);
       if (op === "password" || op === "logoutAll") {
         remember();
-        location.replace("/login");
+        location.replace("/");
         return;
       }
       if (result) updateProfile(result);

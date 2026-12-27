@@ -1,10 +1,19 @@
+import { session, useStudent } from "./store";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
 const system = matchMedia("(prefers-color-scheme: dark)");
 const modes = ["System", "Light", "Dark"];
 const key = "ielts-theme";
+let temporary = "System";
+export function restoreTheme(theme: string) {
+  if (modes.includes(theme)) {
+    localStorage.setItem(key, theme);
+    apply();
+  }
+}
 function preference() {
+  if (!session()) return temporary;
   const saved = localStorage.getItem(key);
   return saved && modes.includes(saved) ? saved : "System";
 }
@@ -24,6 +33,7 @@ function subscribe(callback: () => void) {
   return () => document.removeEventListener("themechange", callback);
 }
 export default function Theme() {
+  const student = useStudent();
   const mode = useSyncExternalStore(subscribe, preference);
   const Icon = [Monitor, Sun, Moon][modes.indexOf(mode)];
   return (
@@ -33,7 +43,10 @@ export default function Theme() {
         aria-label="Theme"
         value={mode}
         onChange={(e) => {
-          localStorage.setItem(key, e.target.value);
+          if (session()) {
+            localStorage.setItem(key, e.target.value);
+            student?.save({ theme: e.target.value });
+          } else temporary = e.target.value;
           apply();
         }}
       >
