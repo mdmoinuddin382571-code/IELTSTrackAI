@@ -1,9 +1,19 @@
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
-import { start, begin, update, finish, view } from "../supabase/functions/server/exam/engine.ts";
-const browser = await chromium.launch({ executablePath: "/usr/bin/chromium" });
+import {
+  start,
+  begin,
+  update,
+  finish,
+  view,
+  sections,
+} from "../supabase/functions/server/exam/engine.ts";
+const browser = await chromium.launch({
+  args: ["--use-fake-device-for-media-stream"],
+  executablePath: "/usr/bin/chromium",
+});
 try {
-  const p = await browser.newPage();
+  const p = await browser.newPage({ permissions: ["microphone"] });
   p.setDefaultTimeout(6500);
   p.on("dialog", (d) => d.accept());
   const errors = [];
@@ -58,6 +68,7 @@ try {
       exam = start(value.module, true, value.practice, Date.now());
       revision = 0;
     } else assert.equal(token, "fixture-" + exam.order.length);
+    if (action === "play") exam.played.push(Date.now());
     if (action === "begin") begin(exam, Date.now());
     if (["save", "submit"].includes(action)) update(exam, value.draft, Date.now());
     if (action === "submit") finish(exam, Date.now());
@@ -74,7 +85,7 @@ try {
   await p.locator(".guestHome").waitFor();
   await p.locator(".guestHome .skillDeck a").first().click();
   await p.getByText("Open test").click();
-  await p.getByRole("checkbox").check();
+  await p.getByRole("checkbox", { name: /I am ready/ }).check();
   await button("Start exam").click();
   await p.locator(".navigator").waitFor();
   assert.equal(await p.locator(".jump button").count(), 40);
@@ -87,13 +98,39 @@ try {
   await button("Submit Reading").click();
   await p.getByText("Exam report").waitFor();
   await p.getByText("Examination centre", { exact: false }).click();
-  await p.locator(".examSelect select").last().selectOption("practice");
-  await p.getByRole("checkbox").check();
-  await button("Start practice").click();
+  await p.getByLabel("Test sound").evaluate((a) => a.play());
+  await button("Check microphone").click();
+  await button("Microphone available").waitFor();
+  await p.getByRole("checkbox", { name: /I am ready/ }).check();
+  await button("Start exam").click();
   for (const [i, m] of ["Listening", "Reading", "Writing", "Speaking"].entries()) {
     if (i) await button("Start " + m).click();
     await p.locator(".navigator").waitFor();
     assert.equal(await p.locator(".jump button").count(), [40, 40, 2, 3][i]);
+    if (i === 0) {
+      await button("Play section 1").click();
+      await p.waitForFunction(() => document.querySelector("audio")?.currentTime > 0);
+      await p.getByLabel("Answer 1", { exact: true }).fill("kayaking");
+    }
+    if (i === 1) {
+      for (const [j, q] of sections("Reading", true)
+        .flatMap((s) => s.items)
+        .entries()) {
+        await p.locator(".navigator .jump button").nth(j).click();
+        const sheet = p.locator(".sheet section").last();
+        if (q.kind.startsWith("Matching")) await sheet.locator("select").selectOption(q.keys[0]);
+        else if (q.options.length)
+          for (const key of q.keys)
+            await sheet.locator(".option input").nth(q.options.indexOf(key)).check();
+        else await sheet.getByLabel("Answer", { exact: true }).fill(q.keys[0]);
+      }
+    }
+    if (i === 3) {
+      await button("Record & transcribe").click();
+      await button("Stop").waitFor();
+      await button("Stop").click();
+      await p.getByText("Download recording").waitFor();
+    }
     if (i >= 2)
       for (let n = 0; n < i; n++) {
         await p.locator(".jump button").nth(n).click();
@@ -104,6 +141,10 @@ try {
   }
   await p.getByText("Exam report").waitFor();
   assert.equal(await p.locator(".examReport article").count(), 4);
+  assert.deepEqual(
+    exam.results.map((r) => r.score),
+    [1, 40, null, null],
+  );
   assert.equal(await p.evaluate(() => localStorage.length + sessionStorage.length), 0);
   await p.getByText("Create account", { exact: true }).click();
   await p.locator("[name=name]").fill("Student");

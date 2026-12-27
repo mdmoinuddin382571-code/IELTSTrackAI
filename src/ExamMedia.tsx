@@ -1,3 +1,4 @@
+import { trackSource } from "./audioTracks";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Play } from "lucide-react";
 import { api, session, temporaryClips as clips } from "./store";
@@ -13,7 +14,7 @@ export function ListeningPlayer({
   part: number;
   now: number;
   busy: boolean;
-  play: () => void;
+  play: (track: number) => void;
 }) {
   const player = useRef<HTMLAudioElement>(null),
     [duration, D] = useState(0),
@@ -24,6 +25,10 @@ export function ListeningPlayer({
     started = data.played[track],
     elapsed = started ? (now - started) / 1000 : 0;
   const playing = !!started && (!duration || elapsed < duration);
+  const review =
+    started && duration && track < 3 && !playing
+      ? Math.max(0, Math.ceil(duration + 30 - elapsed))
+      : 0;
   function resume() {
     const a = player.current;
     if (!a || !started || data.practice || !a.duration || elapsed >= a.duration) return;
@@ -41,7 +46,7 @@ export function ListeningPlayer({
       <audio
         key={track}
         ref={player}
-        src={`/river-${track}.mp3`}
+        src={trackSource(track)}
         controls={data.practice}
         preload="metadata"
         onError={() => E("Audio failed to load. Check connection.")}
@@ -50,23 +55,29 @@ export function ListeningPlayer({
           e.currentTarget.volume = volume;
           P(0);
         }}
+        onWaiting={() => {
+          if (!data.practice && started) E("Buffering. The exam clock continues.");
+        }}
+        onPlaying={() => E("")}
         onTimeUpdate={(e) => P(e.currentTarget.currentTime)}
       />
       {!data.practice && (
         <>
           <button
             className="btn"
-            disabled={busy || playing || data.played.length !== part || !duration}
-            onClick={play}
+            disabled={busy || playing || !!review || data.played.length >= 4 || !duration}
+            onClick={() => play(data.played.length)}
           >
             <Play size={15} />
             {!duration
               ? "Loading…"
               : playing
                 ? "In progress"
-                : data.played.length === 4
-                  ? "Finished"
-                  : `Play section ${data.played.length + 1}`}
+                : review
+                  ? `Review · ${clock(review)}`
+                  : data.played.length === 4
+                    ? "Finished"
+                    : `Play section ${data.played.length + 1}`}
           </button>
           <progress aria-label="Playback" max={duration || 1} value={pos} />
           <small>

@@ -6,7 +6,12 @@ try {
   await db.exec(
     `create role service_role bypassrls; create role anon; create role authenticated;create schema auth; create table auth.users(id uuid primary key default gen_random_uuid(),raw_user_meta_data jsonb, raw_app_meta_data jsonb,encrypted_password text,banned_until timestamptz); create table auth.sessions(id uuid primary key);create table public.kv_store_15330f1a(key text primary key,value jsonb);insert into auth.users(raw_user_meta_data) values ('{"name":"Old"}');`,
   );
-  for (let name of ["001_secure_workspace", "002_accounts", "003_exam_sessions"])
+  for (let name of [
+    "001_secure_workspace",
+    "002_accounts",
+    "003_exam_sessions",
+    "004_speaking_clips",
+  ])
     await db.exec(read("supabase/migrations/" + name + ".sql", "utf8"));
   const add = `insert into auth.users(raw_app_meta_data) values ('{"ielts_username":"Test_02"}')`;
   await db.exec(add);
@@ -22,6 +27,7 @@ try {
     await db.exec("set role " + role);
     for (const t of [
       "ielts_exams",
+      "ielts_speaking_clips",
       "ielts_profiles",
       "ielts_sessions",
       "ielts_limits",

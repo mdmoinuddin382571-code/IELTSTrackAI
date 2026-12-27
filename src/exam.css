@@ -384,3 +384,316 @@
     gap: 1px;
   }
 }
+.listeningSheet {
+  max-width: 1000px;
+  min-width: 0;
+  margin: 22px auto 60px;
+  font-size: 16px;
+}
+.exam .listeningSheet h2 {
+  font-size: 25px;
+  margin: 0 0 8px;
+}
+.listeningSheet > p,
+.listenGroup small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.listenGroup {
+  margin: 28px 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.listenGroup h3 {
+  font-size: 18px;
+  background: var(--raised);
+  padding: 16px 20px;
+  margin: 0;
+}
+.listenGroup h3 span {
+  margin-right: 14px;
+  color: var(--blue);
+  font-variant-numeric: tabular-nums;
+}
+.listenRow {
+  display: flex;
+  gap: 16px;
+  padding: 12px 18px;
+  align-items: flex-start;
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+  scroll-margin: 140px 0 200px;
+}
+.listenRow.current {
+  box-shadow: inset 3px 0 var(--blue);
+  background: color-mix(in srgb, var(--raised) 30%, transparent);
+}
+.flagItem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  min-width: 52px;
+  height: 36px;
+  background: var(--surface);
+  border-radius: 8px;
+  font-weight: 650;
+  font-size: 14px;
+}
+.flagItem[aria-pressed="true"] {
+  color: light-dark(#995000, #ffcc77);
+  border-color: #db961a;
+}
+.listenAnswer {
+  min-width: 0;
+  flex: 1;
+  line-height: 2.3;
+}
+.listenAnswer label,
+.listenAnswer legend {
+  font-size: 15px;
+  font-weight: 500;
+  color: inherit;
+  margin: 0;
+}
+.listenAnswer :is(input:not([type="radio"], [type="checkbox"]), select) {
+  display: inline-block;
+  width: 170px;
+  max-width: 100%;
+  margin: 0 4px;
+  padding: 6px 10px;
+  line-height: 1.5;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+  color: var(--ink);
+}
+.listenAnswer fieldset {
+  min-width: 0;
+  line-height: 1.55;
+}
+.listenAnswer fieldset label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+  margin-top: 7px;
+}
+.listenAnswer fieldset input {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin: 0;
+  accent-color: #215fed;
+}
+.checkItem {
+  color: var(--blue);
+  font-weight: 650;
+  font-size: 14px;
+  margin-left: 8px;
+}
+.bookingForm {
+  max-width: 650px;
+  margin: 16px auto;
+  border: 1px solid var(--line);
+}
+.bookingForm .listenAnswer label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 180px 35px;
+}
+.listenGroup table {
+  width: 100%;
+  text-align: left;
+}
+.listenGroup th {
+  padding: 12px;
+  border: 1px solid var(--line);
+}
+.farmPlan {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  text-align: center;
+  gap: 18px;
+  padding: 22px;
+  background:
+    linear-gradient(90deg, transparent 49%, var(--line) 49% 51%, transparent 51%),
+    linear-gradient(transparent 49%, var(--line) 49% 51%, transparent 51%), var(--canvas);
+}
+.farmPlan .listenRow {
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  padding: 10px;
+}
+.farmPlan .listenAnswer {
+  line-height: 1.4;
+  width: 100%;
+}
+.farmPlan select {
+  display: block;
+  margin: 6px auto !important;
+}
+.farmPlan strong,
+.farmPlan span {
+  padding: 8px;
+  background: var(--raised);
+  border-radius: 9px;
+}
+.coreDiagram {
+  display: grid;
+  grid-template-columns: 28% 1fr;
+  align-items: center;
+  padding: 12px;
+}
+.coreDiagram svg {
+  width: 100%;
+  max-height: 220px;
+}
+.sampleFlow {
+  display: grid;
+  justify-items: center;
+  padding: 15px;
+  gap: 8px;
+}
+.sampleFlow .listenRow {
+  background: var(--canvas);
+  border-radius: 9px;
+}
+.partJumps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 18px;
+  margin-top: 6px;
+}
+.partJumps > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.partJumps .jump {
+  flex: 1;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  margin: 2px 0;
+}
+.navigator .expandJump {
+  display: none;
+}
+.paper:has(.listeningSheet) .audioDeck {
+  position: sticky;
+  top: 69px;
+  z-index: 2;
+  border-color: var(--line);
+  box-shadow: var(--shadow);
+}
+.reportBands {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+.reportBands > div {
+  display: grid;
+  padding: 15px;
+  background: var(--raised);
+  border-radius: 12px;
+}
+.breakdown > div {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) 34% 45px;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  padding: 5px 0;
+}
+.breakdown progress {
+  margin: 0;
+}
+@media (max-width: 960px) {
+  .partJumps {
+    grid-template-columns: 1fr;
+  }
+  .partJumps:not(.allParts) > div:not(.activePart) {
+    display: none;
+  }
+  .navigator .expandJump {
+    display: flex;
+    margin: auto;
+    color: var(--blue);
+  }
+}
+@media (max-width: 740px) {
+  .paper:has(.listeningSheet) .audioDeck {
+    top: 61px;
+  }
+  .partJumps > div span {
+    display: none;
+  }
+  .listenRow {
+    gap: 7px;
+    padding: 10px 7px;
+  }
+  .flagItem {
+    min-width: 40px;
+  }
+  .bookingForm .listenAnswer label {
+    display: block;
+  }
+  .farmPlan {
+    padding: 4px;
+    gap: 4px;
+  }
+  .farmPlan .listenRow {
+    padding: 4px;
+  }
+  .farmPlan .listenAnswer label,
+  .farmPlan select,
+  .farmPlan strong,
+  .farmPlan span {
+    font-size: 12px;
+  }
+  .farmPlan select {
+    padding: 6px 1px !important;
+  }
+  .listenGroup th {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .listenGroup table {
+    table-layout: fixed;
+  }
+  .listenGroup th:first-child {
+    width: 28%;
+  }
+  .listenGroup .listenAnswer input:not([type="checkbox"], [type="radio"]) {
+    margin: 0;
+  }
+  .coreDiagram {
+    padding: 0;
+  }
+  .listenAnswer {
+    line-height: 1.7;
+  }
+  .listenGroup h3 {
+    font-size: 16px;
+    padding: 12px;
+  }
+  .listenAnswer select {
+    margin: 0;
+  }
+  .audioDeck audio {
+    width: 100%;
+  }
+  .navigator .jump button {
+    padding: 0;
+  }
+}

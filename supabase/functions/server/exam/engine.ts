@@ -2,6 +2,7 @@ import {
   academic,
   general,
   listening,
+  originalListening,
   writing,
   speaking,
   table,
@@ -11,13 +12,15 @@ import {
 export const minutes = { Listening: 30, Reading: 60, Writing: 60, Speaking: 13 };
 export type Module = keyof typeof minutes;
 const modules = Object.keys(minutes) as Module[];
-export function sections(m: Module, academicTest: boolean) {
+export function sections(m: Module, academicTest: boolean, edition = 2) {
   return m === "Reading"
     ? academicTest
       ? academic
       : general
     : m === "Listening"
-      ? listening
+      ? edition === 1
+        ? originalListening
+        : listening
       : m === "Writing"
         ? writing(academicTest)
         : speaking;
@@ -47,6 +50,10 @@ export function validate(m: Module, parts: Section[]) {
       seen.add(norm(q.prompt));
       if (target < 4) continue;
       if (
+        !Number.isInteger(q.count) ||
+        q.options.some((o) => !o.trim() || o.includes("|")) ||
+        (q.options.length > 0 && q.options.length <= q.count) ||
+        (!q.options.length && q.keys.some((k) => norm(k).split(" ").length > 2)) ||
         (q.count > q.options.length && q.count > 1) ||
         new Set(q.keys).size !== q.keys.length ||
         !q.keys.length ||
@@ -104,6 +111,7 @@ type Result = {
 };
 export type Exam = {
   template: "river-1";
+  edition?: 2;
   academic: boolean;
   practice: boolean;
   order: Module[];
@@ -118,6 +126,7 @@ export function start(module: string, academic: boolean, practice: boolean, now:
   if (!order.length || issues().length) throw Error("Invalid template");
   const e: Exam = {
     template: "river-1",
+    edition: 2,
     order,
     academic,
     practice,
@@ -137,7 +146,7 @@ export function begin(e: Exam, now: number) {
   e.end = now + minutes[m] * 60000;
   e.played = [];
   e.draft = {
-    answers: sections(m, e.academic).flatMap((s) => s.items.map(() => "")),
+    answers: sections(m, e.academic, e.edition ?? 1).flatMap((s) => s.items.map(() => "")),
     flags: [],
     visited: [0],
     at: 0,
@@ -147,7 +156,7 @@ export function begin(e: Exam, now: number) {
 export const current = (e: Exam) => e.order[e.results.length];
 export function update(e: Exam, d: Draft, now: number) {
   if (!e.start || (now >= e.end && !e.practice)) throw Error("Closed");
-  const questions = sections(current(e), e.academic).flatMap((p) => p.items);
+  const questions = sections(current(e), e.academic, e.edition ?? 1).flatMap((p) => p.items);
   const valid = (n: number) => Number.isInteger(n) && n >= 0 && n < questions.length;
   if (
     !valid(d.at) ||
@@ -186,7 +195,7 @@ export function update(e: Exam, d: Draft, now: number) {
 export function finish(e: Exam, now: number) {
   const m = current(e);
   if (!m || !e.start) throw Error("Already submitted");
-  const items = sections(m, e.academic).flatMap((p) => p.items);
+  const items = sections(m, e.academic, e.edition ?? 1).flatMap((p) => p.items);
   const score =
     items.length === 40 ? items.filter((q, i) => correct(q, e.draft.answers[i])).length : null;
   const expired = !e.practice && now >= e.end;
@@ -201,9 +210,9 @@ export function finish(e: Exam, now: number) {
   e.start = 0;
   e.end = 0;
 }
-function paper(m: Module, a: boolean, reveal: boolean) {
+function paper(m: Module, a: boolean, reveal: boolean, edition: number) {
   let n = 0;
-  return sections(m, a).map((p, i) => ({
+  return sections(m, a, edition).map((p, i) => ({
     title: p.title,
     text: m === "Listening" && !reveal ? "" : p.text,
     table: m === "Writing" && a && !i ? table : null,
@@ -217,6 +226,7 @@ function paper(m: Module, a: boolean, reveal: boolean) {
 export function view(e: Exam, now: number) {
   const m = current(e);
   return {
+    edition: e.edition ?? 1,
     incomplete: incomplete(e),
     academic: e.academic,
     practice: e.practice,
@@ -227,14 +237,14 @@ export function view(e: Exam, now: number) {
     now,
     played: e.played,
     draft: e.start ? e.draft : null,
-    parts: e.start ? paper(m, e.academic, e.practice) : [],
+    parts: e.start ? paper(m, e.academic, e.practice, e.edition ?? 1) : [],
     results: e.results.map((r) =>
       m
         ? { module: r.module }
         : {
             ...r,
-            parts: paper(r.module, e.academic, true),
-            correct: sections(r.module, e.academic)
+            parts: paper(r.module, e.academic, true, e.edition ?? 1),
+            correct: sections(r.module, e.academic, e.edition ?? 1)
               .flatMap((p) => p.items)
               .map((q, i) => correct(q, r.draft.answers[i])),
           },

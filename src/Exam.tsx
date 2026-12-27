@@ -1,3 +1,4 @@
+import ListeningSheet from "./ListeningSheet";
 import { session, memoryCache } from "./store";
 import { SavePrompt } from "./Guest";
 import { useEffect, useRef, useState } from "react";
@@ -33,6 +34,7 @@ type Result = {
   feedback?: string;
 };
 type Session = {
+  edition?: number;
   incomplete: boolean;
   id: string;
   revision: number;
@@ -159,6 +161,35 @@ function Text({ text, marks }: { text: string; marks: string[] }) {
     </>
   );
 }
+function Breakdown({ result }: { result: Result }) {
+  const groups = new Map<string, { correct: number; total: number }>();
+  for (const q of result.parts.flatMap((p) => p.items)) {
+    const group = groups.get(q.kind) || { correct: 0, total: 0 };
+    group.total++;
+    if (result.correct[q.number - 1]) group.correct++;
+    groups.set(q.kind, group);
+  }
+  const ranked = [...groups].sort(([, a], [, b]) => a.correct / a.total - b.correct / b.total);
+  return (
+    <section className="breakdown">
+      <h3>Accuracy by question type</h3>
+      {ranked.map(([kind, g]) => (
+        <div key={kind}>
+          <span>{kind}</span>
+          <progress max={g.total} value={g.correct} />
+          <b>
+            {g.correct}/{g.total}
+          </b>
+        </div>
+      ))}
+      <p>
+        {ranked[0][1].correct < ranked[0][1].total
+          ? `Practise next: ${ranked[0][0]}. Review missed answers against the evidence below.`
+          : "All questions correct."}
+      </p>
+    </section>
+  );
+}
 function Report({
   data,
   assess,
@@ -177,6 +208,21 @@ function Report({
         {data.practice ? "Learning practice" : "Timed exam"} · Original practice material. Band
         conversions are approximate, not official. No overall band without four assessed modules.
       </p>
+      <div className="reportBands">
+        {data.results.map((r) => (
+          <div key={r.module}>
+            <b>{r.module}</b>
+            <span>
+              {r.band != null
+                ? `Est. ${r.band}`
+                : r.score === null
+                  ? "Not assessed"
+                  : "Below conversion range"}
+            </span>
+            {r.score != null && <small>{r.score}/40</small>}
+          </div>
+        ))}
+      </div>
       {data.results.map((r) => {
         const blank = r.draft.answers.filter((a) => !a.trim()).length;
         return (
@@ -189,6 +235,7 @@ function Report({
               {r.score != null ? `· ${40 - r.score - blank} incorrect` : ""} ·{" "}
               {r.band != null ? `Estimated band ${r.band}` : "Band not assessed"}
             </p>
+            {r.score !== null && <Breakdown result={r} />}
             {r.score === null && !blank && !r.feedback && (
               <button disabled={busy} className="btn" onClick={() => assess(r.module)}>
                 Request AI feedback on {r.module === "Speaking" ? "transcript" : "both tasks"}
@@ -236,6 +283,7 @@ function Report({
 }
 export default function Exam() {
   const id = new URLSearchParams(location.search).get("id") || "";
+  const [expanded, expand] = useState(false);
   const [data, D] = useState<Session>(),
     [draft, F] = useState<Draft>(),
     [error, E] = useState(""),
@@ -257,6 +305,8 @@ export default function Exam() {
   const backup = session() ? sessionStorage : memoryCache;
   const cache = "draft:" + id;
   function change(p: Partial<Draft>) {
+    if (!latest.current?.practice && performance.now() + offset.current >= latest.current!.end)
+      return;
     const d = { ...local.current!, ...p };
     local.current = d;
     dirty.current = true;
@@ -294,6 +344,7 @@ export default function Exam() {
       D(result);
       E("");
       if (!before || before.start !== result.start || before.module !== result.module) {
+        expand(false);
         let d = result.draft;
         dirty.current = false;
         if (!before && result.start) {
@@ -406,11 +457,18 @@ export default function Exam() {
     left = Math.max(0, Math.ceil((data.end - time) / 1000)),
     locked = !practice && !left;
   const missing = items.flatMap((item, i) => (done(item, draft.answers[i]) ? [] : [i]));
+  const listening = m === "Listening";
   const go = (i: number) => {
     if (locked) return;
     C(false);
     R(false);
     H(false);
+    if (listening) {
+      expand(false);
+      requestAnimationFrame(() =>
+        document.getElementById("listen-" + i)?.scrollIntoView({ block: "center" }),
+      );
+    }
     change({ at: i, visited: draft.visited.includes(i) ? draft.visited : [...draft.visited, i] });
   };
   const write = (value: string) => {
@@ -443,7 +501,10 @@ export default function Exam() {
     <div className="paper">
       <div className="examBar">
         <Logo />
-        <b>{m}</b>
+        <b>
+          River 01 · {m}
+          {listening ? ` · Part ${part + 1}` : ""}
+        </b>
         <small role="status">{status}</small>
         <strong className={left <= 300 && !practice ? "urgent" : ""}>
           <AlarmClock size={18} />
@@ -483,7 +544,10 @@ export default function Exam() {
             part={part}
             now={time}
             busy={busy || locked}
-            play={() => sync("play", { track: part })}
+            play={(track) => {
+              if (track !== part) go(track * 10);
+              void sync("play", { track });
+            }}
           />
         )}
         {review ? (
@@ -513,6 +577,15 @@ export default function Exam() {
               Submit {m}
             </button>
           </section>
+        ) : listening && data.edition === 2 ? (
+          <ListeningSheet
+            key={part}
+            section={section}
+            draft={draft}
+            change={change}
+            practice={practice}
+            locked={locked}
+          />
         ) : (
           <>
             <button className="swap" onClick={() => H(!source)}>
@@ -661,8 +734,8 @@ export default function Exam() {
               <ArrowLeft size={16} /> Previous
             </button>
             <b>
-              {items.length - missing.length} of {items.length} answered · {draft.flags.length}{" "}
-              flagged
+              Answered: {items.length - missing.length}/{items.length} · Flagged:{" "}
+              {draft.flags.length}
             </b>
             <button
               disabled={locked}
@@ -671,7 +744,27 @@ export default function Exam() {
               {at === items.length - 1 ? "Review" : "Next"} <ArrowRight size={16} />
             </button>
           </div>
-          <div className="jump">{items.map((_, i) => jump(i))}</div>
+          {listening ? (
+            <>
+              <button
+                className="expandJump"
+                aria-expanded={expanded}
+                onClick={() => expand(!expanded)}
+              >
+                {expanded ? "Hide" : "Show"} all questions
+              </button>
+              <div className={"partJumps " + (expanded ? "allParts" : "")}>
+                {parts.map((p, i) => (
+                  <div key={p.title} className={i === part ? "activePart" : ""}>
+                    <span>Part {i + 1}</span>
+                    <div className="jump">{p.items.map((q) => jump(q.number - 1))}</div>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="jump">{items.map((_, i) => jump(i))}</div>
+          )}
         </div>
       </div>
     </div>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, useStudent } from "./store";
 import { skills, slugs, Wave, Logo } from "./Public";
-import { cue, passages, topics, writing } from "./data";
+import { cue, cuePrompt, passages, topics, writing } from "./data";
 function speak(text: string) {
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
@@ -155,7 +155,7 @@ export default function Practice({ path }: { path: string }) {
     return (
       <>
         <ExamLobby />
-        <h3>Mini mock tests</h3>
+        <h3>Reading warm-ups · 3 questions each</h3>
         <p>
           Reading · 3 short answers · 5 minutes per test. No pausing or hints. Your timer continues
           if you leave. Opening another test resumes an active attempt. Desktop recommended.
@@ -235,6 +235,12 @@ export default function Practice({ path }: { path: string }) {
                       <option key={x}>{x}</option>
                     ))}
                   </select>
+                  {part === 2 && (
+                    <div className="answerNote">
+                      <strong>Prepare for 1 minute · Speak for 1–2 minutes</strong>
+                      <p>{cuePrompt(topic)}</p>
+                    </div>
+                  )}
                   <button
                     className="btn"
                     onClick={() => {
@@ -242,7 +248,7 @@ export default function Practice({ path }: { path: string }) {
                         part === 1
                           ? `Can you tell me about your ${topic}?`
                           : part === 2
-                            ? `Describe ${topic}. Explain when, where and why it was important to you.`
+                            ? cuePrompt(topic)
                             : `How has the role of ${topic} in society changed over time?`;
                       save({ [path]: [q] });
                       if (window.speechSynthesis) speak(q);
@@ -378,7 +384,7 @@ export default function Practice({ path }: { path: string }) {
               : i === 0
                 ? "40 questions · 60 minutes"
                 : i === 2
-                  ? "40 questions · 30 minutes"
+                  ? "4 parts · 10 questions each · 30 minutes"
                   : "Listening · Reading · Writing · Speaking"}
           </div>
           <span className="btn">Open test →</span>

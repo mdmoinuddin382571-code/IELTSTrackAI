@@ -37,7 +37,7 @@ const map = (p: string, a: string, r: number) =>
   match(p, a, r, "Shop|Office|Orchard|Greenhouse|Classroom|Kitchen");
 const team = (p: string, a: string, r: number) => match(p, a, r, "Garden|Kitchen|Repairs");
 const person = (p: string, a: string, r: number) => match(p, a, r, "Ben|His partner|Both");
-export const listening: Section[] = [
+export const originalListening: Section[] = [
   {
     title: "Riverside booking",
     text: scripts[0],
@@ -128,6 +128,41 @@ export const listening: Section[] = [
     ],
   },
 ];
+// Preserve original item semantics for existing attempts. Both editions use the same recordings.
+export const listening = structuredClone(originalListening);
+const revise = (number: number, kind: string, prompt?: string, options?: string[]) => {
+  const item = listening[Math.floor((number - 1) / 10)].items[(number - 1) % 10];
+  item.kind = kind;
+  if (prompt) item.prompt = prompt;
+  if (options) item.options = options;
+};
+revise(9, "Sentence completion");
+revise(12, "Word bank", "Sign in by scanning a ___ at the gate.", [
+  "badge",
+  "ticket",
+  "passport",
+  "receipt",
+]);
+for (const n of [14, 15]) revise(n, "Plan labelling");
+for (const n of [16, 17]) revise(n, "Map labelling");
+for (const n of [18, 19, 20]) revise(n, "Classification");
+revise(22, "Sentence completion", "The study investigates how ___ affects the route people take.");
+revise(23, "Summary completion", "The students choose two streets of almost equal ___.");
+revise(24, "Summary completion", "The park is excluded because it shuts in ___.");
+listening[2].items[5] = q(
+  "Which TWO features of the proposed interview will replace numerical ratings?",
+  "Comparing photographs|Explaining the choice",
+  8,
+  "Counting vehicles|Comparing photographs|Drawing a street plan|Explaining the choice|Timing a walk",
+  "Choose two",
+  2,
+);
+revise(27, "Table completion", "Interview venue: ___");
+revise(28, "Table completion", "Number of interviews: ___");
+revise(34, "Diagram labelling", "Closure at base of tube: ___");
+revise(35, "Diagram labelling", "Column of lake mud: ___");
+revise(36, "Flow-chart completion", "Treat slices to remove ___.");
+revise(37, "Flow-chart completion", "Count the grains and express results as ___.");
 const headings =
   "A disappearing trade|An unexpected discovery|A fairer experiment|Decisions beyond the laboratory|Counting the cost|A method imported from abroad";
 const heading = (n: number, a: string) =>

@@ -150,6 +150,10 @@ async function advance(data: { state: Exam; revision: number }, c: Command, user
     if (c.action === "play") {
       if (current(e) !== "Listening" || e.played.length !== c.track || c.track >= 4)
         throw new Problem("Track not available");
+      const previous = c.track - 1;
+      const durations = [224280, 198024, 235440];
+      if (previous >= 0 && now < e.played[previous] + durations[previous] + 30000)
+        throw new Problem("Finish the previous recording and 30-second review first.");
       e.played.push(now);
     }
   } else throw new Problem("This section is not active.");

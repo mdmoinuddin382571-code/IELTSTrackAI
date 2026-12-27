@@ -291,13 +291,23 @@ app.post("/make-server-15330f1a/work", async (c) => {
     if (!publicRequest) {
       const active = await db
         .from("ielts_exams")
-        .select("id")
+        .select("id,state->order,state->results,state->start,state->end,state->practice")
         .eq("owner_id", userId)
         .eq("finished", false)
         .maybeSingle();
       if (active.error) return c.json({ error: "Unable to verify exam status." }, 503);
-      if (active.data)
-        return c.json({ error: "Finish your active examination before using AI." }, 403);
+      if (active.data) {
+        const row = active.data;
+        const followUp =
+          id === "examiner" &&
+          row.start &&
+          (row.practice || Number(row.end) > now) &&
+          Array.isArray(row.order) &&
+          Array.isArray(row.results) &&
+          row.order[row.results.length] === "Speaking";
+        if (!followUp)
+          return c.json({ error: "Finish your active examination before using AI." }, 403);
+      }
     }
     const api = Deno.env.get("OPENROUTER_API_KEY");
     if (!api) return c.json({ error: "OpenRouter configuration required." }, 503);

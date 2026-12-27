@@ -11,6 +11,7 @@ Object.defineProperty(Deno, "serve", {
 });
 const unexpected: string[] = [];
 let limited = false;
+let active = "Reading";
 let stored: string | undefined;
 globalThis.fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : input.toString());
@@ -18,6 +19,14 @@ globalThis.fetch = async (input, init) => {
     return Response.json(
       url.searchParams.get("owner_id") === "eq.owner" ? [{ id: "clip", order: ["Speaking"] }] : [],
     );
+  if (url.pathname.endsWith("/ielts_exams") && url.searchParams.has("finished"))
+    return Response.json([
+      { id: "test", order: [active], results: [], start: 1, end: Date.now() + 60000 },
+    ]);
+  if (url.pathname.endsWith("/ielts_sessions"))
+    return Response.json([{ user_id: "owner", session_id: "session" }]);
+  if (url.pathname.endsWith("/admin/users/owner"))
+    return Response.json({ id: "owner", app_metadata: {} });
   if (url.pathname.endsWith("/ielts_speaking_clips")) {
     if (init?.method === "GET") return Response.json(stored ? [{ audio: stored }] : []);
     stored = init?.method === "POST" ? JSON.parse(String(init.body)).audio : undefined;
@@ -70,6 +79,18 @@ const answered = await call("answer", ["September", "", ""], mini.token);
 assert.equal((await call("finish", null, answered.token)).result.score, 1);
 let exam = await call("exam", { action: "start", module: "Full", academic: true, practice: false });
 await call("exam", { action: "read", id: exam.id }, "invalid", undefined, 404);
+exam = await call(
+  "exam",
+  { action: "play", track: 0, revision: 0, id: exam.id, draft: exam.draft },
+  exam.token,
+);
+await call(
+  "exam",
+  { action: "play", track: 1, revision: 1, id: exam.id, draft: exam.draft },
+  exam.token,
+  undefined,
+  400,
+);
 async function act(action: string, module?: string) {
   exam = await call(
     "exam",
@@ -111,6 +132,19 @@ assert.equal(
 );
 await recording("owner", { ...clip, action: "remove" });
 assert.equal(stored, undefined);
+async function memberAI(id: string) {
+  const r = await handle(
+    new Request("https://fixture.invalid/make-server-15330f1a/work", {
+      method: "POST",
+      body: JSON.stringify({ op: "ai", id, value: "practice response", handle: "x".repeat(72) }),
+    }),
+  );
+  return r.status;
+}
+assert.equal(await memberAI("examiner"), 403);
+active = "Speaking";
+assert.equal(await memberAI("tutor"), 403);
+assert.equal(await memberAI("examiner"), 200);
 limited = true;
 await call("ai", "exercise", undefined, "tutor", 429);
 assert.deepEqual(unexpected, []);

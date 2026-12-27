@@ -1,3 +1,4 @@
+import { prepareAudio } from "./audioTracks";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { CheckCircle2, ArrowRight, Headphones, Mic, Clock3 } from "lucide-react";
@@ -18,6 +19,7 @@ export default function ExamLobby() {
     [list, L] = useState<any[]>(),
     [ready, R] = useState(false),
     [mic, U] = useState(false),
+    [typed, allowTyped] = useState(false),
     [audio, V] = useState(false);
   useEffect(() => {
     run("list")
@@ -91,6 +93,12 @@ export default function ExamLobby() {
             ? "Untimed. Check answers as you learn and replay audio."
             : "Time continues if you leave. Only saved responses count at expiry. Audio plays once per track. No answers until the end."}
         </p>
+        {sound && (
+          <p>
+            Four recordings · 10 questions each. Allow about 15 minutes for audio and use the
+            remaining time to preview and review questions. Start each track in order.
+          </p>
+        )}
         {active ? (
           <Link className="btn" to={examLink(active.id)}>
             Resume {active.order.join(" · ")} <ArrowRight size={18} />
@@ -130,6 +138,16 @@ export default function ExamLobby() {
                 {mic ? "Microphone available" : "Check microphone"}
               </button>
             )}
+            {voice && !practice && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={typed}
+                  onChange={(e) => allowTyped(e.target.checked)}
+                />
+                Use typed Speaking responses instead of a microphone
+              </label>
+            )}
             <label>
               <input type="checkbox" checked={ready} onChange={(e) => R(e.target.checked)} />I am
               ready to begin and understand the rules.
@@ -137,11 +155,16 @@ export default function ExamLobby() {
             <button
               className="btn mt-3"
               disabled={
-                !list || busy || !ready || (!practice && ((sound && !audio) || (voice && !mic)))
+                !list ||
+                busy ||
+                !ready ||
+                (!practice && ((sound && !audio) || (voice && !mic && !typed)))
               }
               onClick={async () => {
                 B(true);
                 try {
+                  E("");
+                  if (sound) await prepareAudio();
                   const row = await run("start", { academic, module, practice });
                   nav(examLink(row.id));
                 } catch (e: any) {
@@ -150,7 +173,13 @@ export default function ExamLobby() {
                 }
               }}
             >
-              {busy ? "Starting…" : practice ? "Start practice" : "Start exam"}{" "}
+              {busy
+                ? sound
+                  ? "Checking recordings…"
+                  : "Starting…"
+                : practice
+                  ? "Start practice"
+                  : "Start exam"}{" "}
               <ArrowRight size={17} />
             </button>
           </>

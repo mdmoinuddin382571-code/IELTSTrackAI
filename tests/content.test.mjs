@@ -20,3 +20,9 @@ for (const [title, text, ...pairs] of passages)
         q,
       );
   });
+import { cue, cuePrompt } from "../src/data.ts";
+test("Part 2 prompts have distinct topics and guidance", () => {
+  assert.equal(cue.length, 115);
+  assert.equal(new Set(cue).size, 115);
+  for (const topic of cue) assert(cuePrompt(topic).startsWith("Describe " + topic + ". "));
+});

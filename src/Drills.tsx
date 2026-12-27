@@ -16,6 +16,7 @@ export default function Drills({
   const [filter, setFilter] = useState("All drills");
   const [query, search] = useState("");
   const [list, toggle] = useState(false);
+  const [limit, show] = useState(24);
   const items = [
     ...passages.map(([title], j) => ({
       title,
@@ -70,7 +71,7 @@ export default function Drills({
     );
   return (
     <section className="drills">
-      <h3>{skill === 3 ? "Speaking cue cards" : "Short practice sessions"}</h3>
+      <h3>{skill === 3 ? "Speaking cue cards" : "Short drills · not full tests"}</h3>
       <div className="drillTools">
         <input
           type="search"
@@ -98,7 +99,7 @@ export default function Drills({
           : "No matching drills. Try another filter."}
       </p>
       <div className={list ? "grid gap-3" : "cards"}>
-        {items.map((x) => {
+        {items.slice(0, limit).map((x) => {
           const Icon = icons[x.skill];
           return (
             <div key={x.path} className={`panel drill tone${x.skill}`}>
@@ -128,6 +129,11 @@ export default function Drills({
           );
         })}
       </div>
+      {limit < items.length && (
+        <button className="btn light mt-4" onClick={() => show(limit + 24)}>
+          Show more drills ({items.length - limit} remaining)
+        </button>
+      )}
     </section>
   );
 }

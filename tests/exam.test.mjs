@@ -91,3 +91,42 @@ test("criterion weighting and incomplete speaking status", () => {
   assert(incomplete(e));
   assert.equal(e.results[0].band, null);
 });
+test("previous Listening attempts retain the original question and scoring", () => {
+  const e = start("Listening", true, false, 1);
+  delete e.edition;
+  const item = view(e, 2).parts[2].items[5];
+  assert.equal(item.count, 1);
+  const draft = structuredClone(e.draft);
+  draft.answers[25] = "The scale was unclear";
+  update(e, draft, 3);
+  finish(e, 4);
+  assert.equal(e.results[0].score, 1);
+  assert.equal(view(e, 5).results[0].correct[25], true);
+});
+test("Listening covers fifteen patterns and rejects incomplete choices or word limits", () => {
+  const p = structuredClone(sections("Listening", true));
+  assert.equal(new Set(p.flatMap((s) => s.items.map((q) => q.kind))).size, 15);
+  p[2].items[5].options = ["one"];
+  assert(validate("Listening", p).length);
+  const broken = structuredClone(sections("Listening", true));
+  broken[0].items[0].keys.push("more than two words");
+  assert(validate("Listening", broken).length);
+});
+import { checkPart } from "../tools/listening-drafts.ts";
+test("draft gate rejects skipped numbers, missing explanation and unsupported keys", () => {
+  const sample = structuredClone(sections("Listening", true)[0]);
+  sample.text = sample.text
+    .split("\n")
+    .map((line, i) => (i % 2 ? "B: " : "A: ") + line)
+    .join("\n");
+  sample.items.forEach((q, i) => {
+    q.number = i + 1;
+    q.explanation = sample.text.split("\n")[q.ref - 1];
+  });
+  checkPart(sample, 0);
+  for (const patch of [{ number: 7 }, { explanation: "" }, { keys: ["unrelated"] }]) {
+    const damaged = structuredClone(sample);
+    Object.assign(damaged.items[0], patch);
+    assert.throws(() => checkPart(damaged, 0));
+  }
+});
