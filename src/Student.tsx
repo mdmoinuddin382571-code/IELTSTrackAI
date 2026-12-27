@@ -1,4 +1,5 @@
-import GuestDashboard, { SavePrompt } from "./Guest";
+import Planner from "./Planner";
+import GuestDashboard, { SavePrompt, MockBanner } from "./Guest";
 import AppImage from "./AppImage";
 import Library from "./Library";
 import Management from "./Management";
@@ -75,7 +76,6 @@ function Admin({ superuser }: { superuser: boolean }) {
 export default function Student({ path }: { path: string }) {
   const { s, save, bn, name, profile, announcement, lesson, guest } = useStudent();
   const [page, id] = path.split("/"),
-    [date, A] = useState(day()),
     [value, V] = useState(""),
     [msg, M] = useState(""),
     [idx, I] = useState(0);
@@ -175,6 +175,9 @@ export default function Student({ path }: { path: string }) {
     return (
       <>
         <h2>Grammar workshop</h2>
+        <Link className="btn light mb-4" to="/ai-tutor?tool=grammar">
+          Ask the AI grammar coach
+        </Link>
         {grammar.map(([q, a, h], j) => (
           <form
             className="panel"
@@ -206,6 +209,9 @@ export default function Student({ path }: { path: string }) {
     return (
       <article className="text-center">
         <p>
+          <Link className="block" to="/ai-tutor?tool=vocabulary">
+            Generate vocabulary exercises →
+          </Link>
           Flashcard {idx + 1} of {words.length}
         </p>
         <h2>{word}</h2>
@@ -390,99 +396,7 @@ export default function Student({ path }: { path: string }) {
       </>
     );
   if (!["dashboard", "study-plan"].includes(page)) return <h2>404 · Page not found</h2>;
-  const order = [...new Set<string>([...(s.weak || []), ...skills])],
-    minutes = +s.minutes,
-    count = Math.min(4, Math.max(1, Math.floor(minutes / 15))),
-    offset = Math.floor(Date.parse(date) / 86400000);
-  const tasks = Array.from({ length: count }, (_, j) =>
-    j === 0 && s.weak?.length ? s.weak[offset % s.weak.length] : order[(offset + j) % 4],
-  );
-  const keys = tasks.map((t, j) => `done:${date}:${j}:${t}`);
-  const plan = (
-    <div className="panel daily">
-      <div className="row flex-wrap">
-        <h3>
-          {bn ? "পড়ার পরিকল্পনা" : page === "dashboard" ? "Today’s study plan" : "Daily study plan"}
-        </h3>
-        {page === "dashboard" ? (
-          <Link to="/study-plan">
-            <CalendarDays size={18} /> {minutes} min
-          </Link>
-        ) : (
-          <input
-            aria-label="Study date"
-            style={{ width: "auto" }}
-            type="date"
-            value={date}
-            onChange={(e) => e.target.value && A(e.target.value)}
-          />
-        )}
-      </div>
-      <progress max={count} value={keys.filter((k) => s[k]).length} />
-      {tasks.map((t, j) => (
-        <div className="row py-4" key={j}>
-          <label>
-            <input
-              type="checkbox"
-              checked={!!s[keys[j]]}
-              onChange={() => save({ [keys[j]]: !s[keys[j]] })}
-            />
-            {t} · {Math.floor(minutes / count) + (j === 0 ? minutes % count : 0)} min
-          </label>
-          <Link to={"/practice/" + t.toLowerCase()}>{bn ? "শুরু" : "Start"} →</Link>
-        </div>
-      ))}
-      <Link to="/onboarding">Edit goals →</Link>
-    </div>
-  );
-  const guidance = (
-    <div id="guidance" className="panel guidance">
-      <h3>
-        <Sparkles /> AI recommendations
-      </h3>
-      <button
-        className="btn"
-        disabled={msg === "Generating…"}
-        onClick={async () => {
-          M("Generating…");
-          try {
-            const advice = (
-              await api(
-                "ai",
-                JSON.stringify({
-                  date,
-                  minutes,
-                  tasks,
-                  target: s.target,
-                  language: s.language,
-                  scores: results.slice(0, 5).map((r) => [r.skill, r.score, r.keys?.length]),
-                }),
-                "plan",
-              )
-            ).text;
-            M(advice);
-            save({ guidance: advice });
-          } catch (e: any) {
-            M(e.message);
-          }
-        }}
-      >
-        Get study guidance
-      </button>
-      <p role="status" className="whitespace-pre-wrap">
-        {msg || s.guidance || "Get a personalized plan based on your goals and recent practice."}
-      </p>
-    </div>
-  );
-  if (page === "study-plan")
-    return (
-      <div className="grid gap-5">
-        {location.hash === "#guidance" && guidance}
-        {plan}
-        {location.hash !== "#guidance" && guidance}
-      </div>
-    );
-
+  if (page === "study-plan") return <Planner />;
   const activity = new Map<string, number>();
   function record(date: string) {
     activity.set(date, (activity.get(date) || 0) + 1);
@@ -504,7 +418,7 @@ export default function Student({ path }: { path: string }) {
   const start = activity.has(day()) ? 0 : 1;
   while (activity.has(day(ago(start + streak)))) streak++;
   const estimate = Number(s.current) > 0 && Number(s.current) <= 9 ? s.current : null;
-  const next = tasks.find((_, i) => !s[keys[i]]);
+
   return (
     <div className="bento">
       <section className="welcome">
@@ -522,10 +436,7 @@ export default function Student({ path }: { path: string }) {
         <h2>
           {bn ? "স্বাগতম" : "Welcome"}, {s.name || name}!
         </h2>
-        <Link
-          className="btn"
-          to={s.resume ? "/" + s.resume : next ? "/practice/" + next.toLowerCase() : "/learn"}
-        >
+        <Link className="btn" to={s.resume ? "/" + s.resume : "/study-plan"}>
           {s.resume ? "Resume practice" : "Continue learning"}
           <ArrowRight size={18} />
         </Link>
@@ -565,7 +476,8 @@ export default function Student({ path }: { path: string }) {
           );
         })}
       </div>
-      {plan}
+      <MockBanner />
+      <Planner compact />
       <section className="panel activity">
         <h3>Weekly activity</h3>
         <small>Tasks and submissions · Last 7 days</small>
@@ -629,7 +541,7 @@ export default function Student({ path }: { path: string }) {
           ))}
         </div>
       </Link>
-      {guidance}
+
       {history}
     </div>
   );

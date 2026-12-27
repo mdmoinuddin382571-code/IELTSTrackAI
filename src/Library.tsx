@@ -1,3 +1,4 @@
+import { schedule } from "./planning";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Bookmark, CheckCircle2, Heart, ArrowLeft, ArrowRight, Clock3, Search } from "lucide-react";
@@ -57,6 +58,11 @@ export default function Library({ id }: { id?: string }) {
   const address = (n: number) => `/learn/${n}${location.search}`;
   if (item) {
     const done = "done:learn/" + item.id;
+    const date = params.get("plan") || "";
+    const task =
+      /^20\d{2}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))
+        ? schedule(s, date).find((t) => t.lesson.id === item.id)
+        : null;
     const related = lessons
       .filter((l) => l.module === item.module && l !== item)
       .sort(
@@ -68,8 +74,8 @@ export default function Library({ id }: { id?: string }) {
     return (
       <div className="lessonView">
         <div className="row">
-          <Link to={"/learn" + location.search}>
-            <ArrowLeft size={17} /> Library
+          <Link to={task ? "/study-plan?date=" + date : "/learn" + location.search}>
+            <ArrowLeft size={17} /> {task ? "Study planner" : "Library"}
           </Link>
           {controls(item.id)}
         </div>
@@ -105,11 +111,13 @@ export default function Library({ id }: { id?: string }) {
           <div className="row flex-wrap mt-6">
             <button
               className="btn"
-              aria-pressed={!!s[done]}
-              onClick={() => save({ [done]: !s[done] })}
+              aria-pressed={!!s[task?.key || done]}
+              onClick={() =>
+                save(task ? { [task.key]: !s[task.key], [done]: true } : { [done]: !s[done] })
+              }
             >
               <CheckCircle2 size={18} />
-              {s[done] ? "Completed" : "Mark complete"}
+              {s[task?.key || done] ? "Completed" : "Mark complete"}
             </button>
             <Link to={"/practice/" + slugs[item.module]}>
               Practice {skills[item.module]} <ArrowRight size={17} />

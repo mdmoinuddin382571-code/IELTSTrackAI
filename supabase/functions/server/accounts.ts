@@ -166,7 +166,7 @@ export async function account(op: string, v: Record<string, unknown>, token: str
       expires_at: new Date(Date.now() + (v.remember === true ? 30 : 1) * 86400000).toISOString(),
     });
     if (error) throw error;
-    return { handle };
+    return { handle, ownerId: session.user.id };
   }
   if (op === "recover" || op === "reset") {
     const target = contact(v.method, v.contact);

@@ -30,7 +30,9 @@ const tools = [
   ["Resource Library", "learn", Library],
   ["Study Planner", "study-plan", CalendarDays],
   ["Question Bank", "practice", Notebook],
-  ["AI Study Assistant", "study-plan#guidance", Sparkles],
+  ["AI Study Planner", "study-plan", Sparkles],
+  ["Question Generator", "ai-tutor?tool=questions", Notebook],
+  ["AI Cue Cards", "ai-tutor?tool=cue", Layers],
   ["Bookmarks", "bookmarks", BookMarked],
   ["Test History", "results", History],
 ] as const;
@@ -125,10 +127,10 @@ export default function GuestDashboard({ exams = [] }: { exams?: any[] }) {
         <div className="flex gap-3 flex-wrap">
           <Link
             className="btn"
-            to={active ? "/mock-tests/session/exam?id=" + active.id : "/mock-tests"}
+            to={active ? "/mock-tests/session/exam?id=" + active.id : "/practice"}
           >
-            <ClipboardList size={18} />
-            {active ? "Resume exam" : "Full mock test"}
+            <BookOpen size={18} />
+            {active ? "Resume exam" : "Start practicing"}
             <ArrowRight size={17} />
           </Link>
           <Link className="btn light" to="/ai-tutor">
@@ -166,6 +168,9 @@ export default function GuestDashboard({ exams = [] }: { exams?: any[] }) {
                   ][i]
                 }
               </small>
+              <div className="skillStart">
+                Start practice <ArrowRight size={16} />
+              </div>
             </Link>
           );
         })}
@@ -177,6 +182,7 @@ export default function GuestDashboard({ exams = [] }: { exams?: any[] }) {
           <Link to="/results">View results →</Link>
         </div>
       )}
+      <MockBanner />
       <h3>Learning tools</h3>
       <div className="toolGrid">
         {tools.map(([title, path, Icon]) => (
@@ -188,5 +194,20 @@ export default function GuestDashboard({ exams = [] }: { exams?: any[] }) {
         ))}
       </div>
     </div>
+  );
+}
+
+export function MockBanner() {
+  return (
+    <Link className="mockBanner" to="/mock-tests">
+      <ClipboardList size={30} />
+      <div>
+        <h3>Full IELTS mock test</h3>
+        <small>River 01 · 4 modules · 2 hr 43 min · Academic or General Training</small>
+      </div>
+      <b>
+        Open full mock <ArrowRight size={16} />
+      </b>
+    </Link>
   );
 }

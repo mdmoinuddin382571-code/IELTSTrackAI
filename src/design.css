@@ -343,15 +343,15 @@ header nav {
   --tone: #eaf3ff;
   --accent: #1f5bdb;
 }
-.tone1 {
+.tone2 {
   --tone: #e1f8ef;
   --accent: #047754;
 }
-.tone2 {
+.tone3 {
   --tone: #f1ebff;
   --accent: #7137d5;
 }
-.tone3 {
+.tone1 {
   --tone: #fff0e3;
   --accent: #c34a0b;
 }
@@ -913,15 +913,15 @@ footer {
   --tone: #1b365d;
   --accent: #95bcff;
 }
-[data-theme="dark"] .tone1 {
+[data-theme="dark"] .tone2 {
   --tone: #143c3b;
   --accent: #83e1c0;
 }
-[data-theme="dark"] .tone2 {
+[data-theme="dark"] .tone3 {
   --tone: #302950;
   --accent: #c7b4ff;
 }
-[data-theme="dark"] .tone3 {
+[data-theme="dark"] .tone1 {
   --tone: #432d29;
   --accent: #ffbc92;
 }
@@ -1472,4 +1472,460 @@ footer {
   .studyBar .tools:has(.accountControl) > button {
     padding: 0 6px;
   }
+}
+/* Shared study surfaces */
+:root {
+  --sky: #38bdf8;
+  --emerald: #10b981;
+  --violet: #8b5cf6;
+  --orange: #f97316;
+  --gold: #fbbf24;
+  --gutter: clamp(16px, 2vw, 32px);
+  --control-radius: 12px;
+}
+:root:not([data-theme="dark"]) {
+  --navy: #142d4e;
+  --blue: #2563eb;
+  --line: #e0e7f1;
+}
+.workspace {
+  background: var(--canvas);
+}
+.workspace aside {
+  padding: 16px 14px;
+}
+.workspace aside .navLabel {
+  margin-top: 6px;
+  font-size: 10px;
+}
+.workspace aside a:not(.logo) {
+  padding-block: 7px;
+}
+.workspace main {
+  padding-top: 22px;
+}
+.workspace .studyBar {
+  margin-bottom: 20px;
+}
+.workspace .sessionNote {
+  font-size: 12px;
+  color: var(--muted);
+}
+.workspace .guestHome .welcome {
+  padding-block: clamp(28px, 3vw, 48px);
+  border-radius: 20px;
+}
+.workspace .guestHome .welcome h2 {
+  letter-spacing: -0.045em;
+  line-height: 1.13;
+}
+.guestHome .skillDeck {
+  gap: 16px;
+}
+.workspace .skillDeck .panel {
+  border-radius: 16px;
+  box-shadow: none;
+  transition: border-color 0.2s;
+}
+.skillStart {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 650;
+  margin-top: 20px;
+  color: var(--accent);
+}
+.skillDeck .tone1 .skillArt {
+  filter: hue-rotate(-97deg);
+}
+.skillDeck .tone2 .skillArt {
+  filter: hue-rotate(-116deg);
+}
+.skillDeck .tone3 .skillArt {
+  filter: hue-rotate(-117deg);
+}
+.skillDeck .panel:hover .skillStart {
+  gap: 14px;
+}
+.bento .mockBanner {
+  display: flex;
+  align-items: center;
+  grid-column: 1/-1;
+  gap: 20px;
+  background: #142d4e;
+  color: white;
+  border-radius: 16px;
+  padding: 22px var(--gutter);
+  margin-bottom: 12px;
+}
+.mockBanner > svg {
+  color: var(--gold);
+  flex: none;
+}
+.mockBanner h3 {
+  color: white;
+  margin: 0 0 4px;
+}
+.bento .mockBanner small {
+  color: #d4e4fa;
+}
+.mockBanner b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-left: auto;
+  background: var(--gold);
+  color: #142d4e;
+  white-space: nowrap;
+  font-size: 14px;
+  padding: 11px 16px;
+  border-radius: 10px;
+}
+.mockBanner:hover b {
+  background: #ffda75;
+}
+.toolGrid a > svg:first-child {
+  box-sizing: content-box;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--raised);
+}
+.toolGrid a[href*="ai-tutor"] > svg:first-child {
+  color: light-dark(#7137d5, #c7b4ff);
+  background: light-dark(#f1ebff, #302950);
+}
+.workspace :is(.planner, .tutor) h2 {
+  margin: 0 0 4px;
+}
+:is(.planner, .tutor, .planList, .planSetup) small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.workspace .planner,
+.workspace .tutor {
+  display: grid;
+  gap: 20px;
+}
+.workspace :is(.planner, .tutor) .panel,
+.workspace .planSetup {
+  margin: 0;
+  padding: var(--gutter);
+  min-width: 0;
+}
+.planColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(275px, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.planColumns > * {
+  min-width: 0;
+}
+.planWeek .row button,
+.modeTabs a,
+.planSetup fieldset button,
+.chatIntro button {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 550;
+  background: var(--surface);
+  padding: 8px 12px;
+}
+.planWeek .row h3,
+.planList .row h3 {
+  margin: 0;
+}
+.weekDays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 20px;
+}
+.weekDays button {
+  padding: 12px 0;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  text-align: center;
+  justify-items: center;
+}
+.weekDays b {
+  font-size: 22px;
+}
+.workspace .weekDays button[aria-pressed="true"],
+.workspace .planSetup button[aria-pressed="true"],
+.modeTabs a[aria-current] {
+  background: #245dd9;
+  color: white;
+  border-color: transparent;
+}
+.weekDays button[aria-pressed="true"] small {
+  color: #fff;
+}
+.weekDays button:hover,
+.modeTabs a:hover,
+.chatIntro button:hover {
+  border-color: var(--blue);
+}
+.planTask {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 24px 42px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+.planTask > svg {
+  box-sizing: content-box;
+  background: var(--tone);
+  color: var(--accent);
+  padding: 10px;
+  border-radius: 12px;
+}
+.planTask button {
+  height: 23px;
+  width: 23px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--muted);
+  border-radius: 7px;
+}
+.planTask button[aria-pressed="true"] {
+  background: #047754;
+  border-color: transparent;
+  color: white;
+}
+.planTask button[aria-pressed="true"] ~ div b {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.planTask small {
+  display: block;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.planTask p {
+  font-size: 14px;
+  margin: 6px 0 0;
+}
+.planTask a,
+.moveTasks button,
+.roadmap {
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 600;
+}
+.planList .btn {
+  margin-top: 20px;
+}
+.planList .row span,
+.planner h3,
+.planner .planColumns > div > button,
+.reply button,
+.tutor [role="alert"] button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.planList .row span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.moveTasks,
+.pair {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.moveTasks label,
+.pair label {
+  flex: 1;
+  min-width: 150px;
+}
+.moveTasks button {
+  margin-top: 20px;
+}
+.planAI h3 svg {
+  color: var(--violet);
+}
+.roadmap {
+  display: block;
+  text-align: left;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+  margin-bottom: 8px;
+}
+.workspace .planSetup {
+  max-width: 680px;
+  margin: auto;
+}
+.planSetup fieldset {
+  margin: 16px 0;
+}
+.planSetup fieldset button {
+  margin: 6px 6px 0 0;
+}
+.modeTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chatLog {
+  max-height: 52dvh;
+  overflow: auto;
+  min-height: 260px;
+  padding: 4px 8px;
+}
+.chatIntro {
+  text-align: center;
+  margin: 32px auto;
+  max-width: 540px;
+}
+.chatIntro > svg {
+  color: var(--violet);
+  margin: 0 auto 16px;
+}
+.chatIntro button {
+  margin: 4px;
+}
+.mine,
+.reply {
+  padding: 14px 18px;
+  max-width: 92%;
+  width: fit-content;
+  border-radius: 16px;
+  white-space: pre-wrap;
+  margin-bottom: 16px;
+  line-height: 1.7;
+}
+.mine {
+  margin-left: auto;
+  background: var(--raised);
+}
+.reply {
+  background: var(--canvas);
+}
+.reply button {
+  color: var(--blue);
+  margin-top: 12px;
+  font-size: 13px;
+}
+.tutor form {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.tutor form textarea {
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  background: none;
+  resize: vertical;
+}
+.tutor form select {
+  max-width: 145px;
+  margin: 0;
+  padding: 8px;
+}
+.savePrompt input {
+  width: min(200px, 100%);
+  margin: 0;
+}
+@media (max-width: 1100px) {
+  .planColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .planColumns > div {
+    grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .bento .mockBanner {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .mockBanner > div {
+    flex: 1;
+  }
+  .mockBanner b {
+    width: 100%;
+  }
+  .weekDays {
+    gap: 3px;
+  }
+  .weekDays button {
+    font-size: 11px;
+    border-radius: 9px;
+  }
+  .weekDays b {
+    font-size: 18px;
+  }
+  .weekDays small {
+    font-size: 11px;
+  }
+  .planTask {
+    grid-template-columns: 23px 1fr auto;
+    gap: 8px;
+  }
+  .planTask > svg {
+    display: none;
+  }
+  .planTask b {
+    font-size: 14px;
+  }
+  .planTask p {
+    font-size: 13px;
+  }
+  .modeTabs a {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .workspace .planner,
+  .workspace .tutor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .skillStart {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .guestHome .skillDeck {
+    gap: 10px;
+  }
+  .tutor form {
+    padding: 6px;
+  }
+  .tutor form select {
+    max-width: 110px;
+  }
+  .tutor form .row {
+    gap: 4px;
+  }
+  .tutor form small:empty {
+    display: none;
+  }
+}
+.cueFilters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.cueFilters select {
+  margin: 0;
+  width: auto;
+  max-width: 100%;
+}
+.cueFilters a {
+  color: var(--blue);
+  font-weight: 600;
+  font-size: 14px;
 }

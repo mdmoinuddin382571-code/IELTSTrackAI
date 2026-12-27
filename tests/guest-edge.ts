@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 Deno.env.set("SUPABASE_URL", "https://fixture.invalid");
 for (const k of ["SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "OPENROUTER_API_KEY"])
   Deno.env.set(k, crypto.randomUUID());
-let handle: (request: Request) => Promise<Response>;
+let handle!: (request: Request) => Promise<Response>;
 Object.defineProperty(Deno, "serve", {
   value: (fn: typeof handle) => {
     handle = fn;
   },
 });
 const unexpected: string[] = [];
+let providerStatus = 200;
 let limited = false;
 let active = "Reading";
 let stored: string | undefined;
@@ -40,6 +41,8 @@ globalThis.fetch = async (input, init) => {
       new Headers(init?.headers).get("Authorization"),
       "Bearer " + Deno.env.get("OPENROUTER_API_KEY"),
     );
+    if (providerStatus !== 200)
+      return Response.json({ error: "private provider detail" }, { status: providerStatus });
     const content = JSON.stringify({
       feedback: "fixture",
       scores: [
@@ -119,7 +122,18 @@ await act("assess", "Writing");
 assert.equal(exam.results[2].band, 6);
 await act("assess", "Speaking");
 assert.equal(exam.results[3].feedback, "fixture");
-for (const id of ["tutor", "plan", "writing", "examiner", "speaking"])
+for (const id of [
+  "tutor",
+  "plan",
+  "writing",
+  "examiner",
+  "speaking",
+  "cue",
+  "grammar",
+  "vocabulary",
+  "questions",
+  "schedule",
+])
   assert((await call("ai", "exercise", undefined, id)).text);
 const { recording } = await import("../supabase/functions/server/exam/recording.ts");
 const clip = { id: "clip", part: 0, action: "save", audio: "data:audio/webm;base64,YWJj" };
@@ -145,6 +159,18 @@ assert.equal(await memberAI("examiner"), 403);
 active = "Speaking";
 assert.equal(await memberAI("tutor"), 403);
 assert.equal(await memberAI("examiner"), 200);
+providerStatus = 401;
+const rejection = await call("ai", "exercise", undefined, "tutor", 503);
+assert(!rejection.error.includes("Session expired"));
+assert(!rejection.error.includes("private provider detail"));
+providerStatus = 200;
+const legacy = await handle(
+  new Request("https://fixture.invalid/make-server-15330f1a/work", {
+    method: "POST",
+    body: JSON.stringify({ op: "ai", value: "Exercise", id: "tutor" }),
+  }),
+);
+assert.equal(legacy.status, 200);
 limited = true;
 await call("ai", "exercise", undefined, "tutor", 429);
 assert.deepEqual(unexpected, []);

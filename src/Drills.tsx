@@ -5,6 +5,52 @@ import { cue, passages, writing } from "./data";
 import { skills, slugs, icons } from "./Public";
 import { useStudent } from "./store";
 
+const groups = [
+  "People",
+  "Places",
+  "Objects",
+  "Experiences",
+  "Culture",
+  "Education",
+  "Events",
+  "Habits",
+  "Communication",
+  "Goals",
+];
+function category(id: number) {
+  const title = cue[id];
+  if (/phone|device|online|video/.test(title)) return "Technology";
+  if (/waste|clean-up|protect/.test(title)) return "Environment";
+  if (/travelling|country|journey|souvenir/.test(title)) return "Travel";
+  if (/work|career|business|professional|colleague/.test(title)) return "Work";
+  if (/sleep|relax|sport|exercise/.test(title)) return "Health";
+  if (/local issue|volunteer|community|charity/.test(title)) return "Society";
+  return id < 15
+    ? [
+        "Travel",
+        "Experiences",
+        "Technology",
+        "Places",
+        "Education",
+        "Events",
+        "Experiences",
+        "Education",
+        "Culture",
+        "Objects",
+        "Places",
+        "Culture",
+        "Events",
+        "Work",
+        "People",
+      ][id]
+    : groups[Math.floor((id - 15) / 10)];
+}
+const difficulty = (id: number) =>
+  ["Communication", "Goals", "Society"].includes(category(id))
+    ? "Advanced"
+    : ["Places", "Objects", "People", "Habits"].includes(category(id))
+      ? "Beginner"
+      : "Intermediate";
 export default function Drills({
   skill,
   choose,
@@ -13,6 +59,8 @@ export default function Drills({
   choose?: (topic: string) => void;
 }) {
   const { s, save } = useStudent();
+  const [topic, setTopic] = useState(""),
+    [level, setLevel] = useState("");
   const [filter, setFilter] = useState("All drills");
   const [query, search] = useState("");
   const [list, toggle] = useState(false);
@@ -36,10 +84,14 @@ export default function Drills({
       title: `Describe ${topic}`,
       skill: 3,
       id,
-      format: "Part 2 · Cue card",
+      format: `Part 2 · ${category(id)} · ${difficulty(id)}`,
     })),
   ]
     .filter((x) => skill < 0 || x.skill === skill)
+    .filter(
+      (x) =>
+        !choose || ((!topic || topic === category(x.id)) && (!level || level === difficulty(x.id))),
+    )
     .map((x) => {
       const path = `practice/${slugs[x.skill]}/${x.id}`;
       const saved = `saved:${path}`;
@@ -93,6 +145,38 @@ export default function Drills({
           {list ? <LayoutGrid /> : <List />}
         </button>
       </div>
+      {choose && (
+        <div className="cueFilters">
+          <select
+            aria-label="Cue category"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+          >
+            <option value="">All categories</option>
+            {[...new Set(cue.map((_, i) => category(i)))].sort().map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Cue difficulty"
+            value={level}
+            onChange={(e) => setLevel(e.target.value)}
+          >
+            <option value="">All difficulty levels</option>
+            <option>Beginner</option>
+            <option>Intermediate</option>
+            <option>Advanced</option>
+          </select>
+          <button
+            disabled={!items.length}
+            className="btn light"
+            onClick={() => choose(cue[items[Math.floor(Math.random() * items.length)].id])}
+          >
+            Random cue card
+          </button>
+          <Link to="/ai-tutor?tool=cue">Generate with AI →</Link>
+        </div>
+      )}
       <p role="status">
         {items.length
           ? `${items.length} ${items.length === 1 ? "drill" : "drills"} · ${s.type}`

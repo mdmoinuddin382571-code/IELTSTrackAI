@@ -8,6 +8,7 @@ export function remember(handle?: string, persist = false) {
   sessionStorage.removeItem("demo");
   if (handle) (persist ? localStorage : sessionStorage).setItem(key, handle);
 }
+export class ExpiredSession extends Error {}
 async function request(
   route: string,
   op: string,
@@ -16,6 +17,7 @@ async function request(
   handle = session(),
   token?: string,
 ) {
+  const ai = op === "ai" || (op === "exam" && (value as { action?: string })?.action === "assess");
   const r = await fetch(
     `https://${projectId}.supabase.co/functions/v1/make-server-15330f1a/${route}`,
     {
@@ -28,18 +30,47 @@ async function request(
       body: JSON.stringify({ op, value, id, handle, guest: !handle && route === "work", token }),
       signal: AbortSignal.timeout(op === "ai" || op === "exam" ? 52000 : 20000),
     },
-  );
-  const body = await r.json();
-  if (
-    r.status === 401 &&
-    handle &&
-    handle === session() &&
-    body.error?.startsWith("Session expired")
-  ) {
-    remember();
-    location.replace("/");
+  ).catch(() => {
+    throw Error(
+      ai
+        ? "Unable to connect to the AI service. Please retry."
+        : "Unable to reach the learning service. Check your connection and retry.",
+    );
+  });
+  const body = await r.json().catch(() => null);
+  if (r.status === 401) {
+    const expired =
+      body?.code === "ACCOUNT_EXPIRED" || body?.error === "Session expired. Please sign in again.";
+    if (handle && expired && handle === session()) {
+      window.dispatchEvent(new Event("account-expired"));
+      throw new ExpiredSession(
+        "Your account session has expired. Reconnect to sync saved progress.",
+      );
+    }
+    throw Error(
+      handle
+        ? "The learning service could not authorize this request. Please retry."
+        : "Guest access is unavailable on this server. Please retry later.",
+    );
   }
-  if (!r.ok) throw Error(body.error || body.message || "Learning service unavailable.");
+  if (r.status === 429)
+    throw Error(
+      ai
+        ? "AI usage limit reached. Please try again later."
+        : "Too many requests. Please try again later.",
+    );
+  if (!body || r.status >= 500)
+    throw Error(
+      ai
+        ? body?.code === "AI_CONFIG"
+          ? "AI is not configured on this server."
+          : "AI service temporarily unavailable. Please try again."
+        : "Learning service temporarily unavailable. Please retry.",
+    );
+  if (!r.ok)
+    throw Error(typeof body.error === "string" ? body.error : "Unable to complete this request.");
+  if (op === "ai" && (typeof body.text !== "string" || !body.text.trim()))
+    throw Error("No AI response received. Please retry.");
   return body;
 }
 export const account = (op: string, value?: unknown) => request("account", op, value);

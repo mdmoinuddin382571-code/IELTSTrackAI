@@ -29,7 +29,11 @@ app.get("/make-server-15330f1a/health", (c) => {
 
 import { account, authenticate, db, limit, Problem, profile } from "./accounts.ts";
 app.onError((e, c) => {
-  if (e instanceof Problem) return c.json({ error: e.message }, e.status as 400);
+  if (e instanceof Problem)
+    return c.json(
+      { error: e.message, code: e.status === 401 ? "ACCOUNT_EXPIRED" : undefined },
+      e.status as 400,
+    );
   console.error("Service failure", e.name);
   return c.json({ error: "Service unavailable. Please retry." }, 503);
 });
@@ -77,7 +81,7 @@ app.post("/make-server-15330f1a/work", async (c) => {
     handle?: string;
   }>();
   const ip = c.req.header("x-forwarded-for")?.split(",")[0].trim() || "unknown";
-  const publicRequest = guest === true && !handle;
+  const publicRequest = !handle && (guest === true || op === "ai");
   if (publicRequest) {
     if (!["exam", "ai", "start", "answer", "finish", "catalog"].includes(op))
       throw new Problem("Account required.", 403);
@@ -181,6 +185,7 @@ app.post("/make-server-15330f1a/work", async (c) => {
     Promise.all(tests.map(async (fallback, i) => (await kv.get("mockContent:" + i)) || fallback));
   if (op === "load" && user)
     return c.json({
+      ownerId: user.id,
       profile: await profile(user),
       announcement: await kv.get("announcement"),
       mockTitles: (await content()).map((t) => t[0]),
@@ -283,8 +288,20 @@ app.post("/make-server-15330f1a/work", async (c) => {
   if (
     op === "ai" &&
     typeof id === "string" &&
-    ["examiner", "tutor", "writing", "speaking", "plan"].includes(id) &&
+    [
+      "examiner",
+      "tutor",
+      "writing",
+      "speaking",
+      "plan",
+      "schedule",
+      "cue",
+      "vocabulary",
+      "grammar",
+      "questions",
+    ].includes(id) &&
     typeof value === "string" &&
+    value.trim() &&
     value.length <= 16000
   ) {
     if (m && now < m.end) return c.json({ error: "Finish your mock before using AI." }, 403);
@@ -310,7 +327,8 @@ app.post("/make-server-15330f1a/work", async (c) => {
       }
     }
     const api = Deno.env.get("OPENROUTER_API_KEY");
-    if (!api) return c.json({ error: "OpenRouter configuration required." }, 503);
+    if (!api)
+      return c.json({ code: "AI_CONFIG", error: "AI is not configured on this server." }, 503);
     await limit("ai:" + userId, 40, 3600);
     const prompts = {
       examiner:
@@ -320,6 +338,15 @@ app.post("/make-server-15330f1a/work", async (c) => {
         "Give unofficial estimated IELTS practice bands for Task Response/Achievement, Coherence, Lexical Resource and Grammar and an average. Quote specific evidence, corrections and next steps. Do not score insufficient samples.",
       speaking:
         "Assess this transcript for vocabulary, grammar and coherence with corrections. Pronunciation not assessed. No overall band.",
+      schedule:
+        'Return only JSON {"ids":[integer lesson IDs],"tip":"one specific study suggestion"}. Choose exactly one provided library ID per slot in the same order, matching its skill. Library tuples are id, skill, title, difficulty 0 to 2. Consider preferences, band gap and recent lessons.',
+      cue: "Create one original IELTS Speaking Part 2 cue card about the topic with four bullet prompts, two Part 3 follow-up questions and useful vocabulary.",
+      vocabulary:
+        "Create an original IELTS vocabulary exercise with useful collocations, a gap fill and a separate explained answer key.",
+      grammar:
+        "Explain the grammar issue and give corrected examples, then a short exercise with solutions.",
+      questions:
+        "Create an original short IELTS-style drill on the topic with the required source text, questions and separate explained answer key. Do not call it a full test.",
       plan: "Recommend a concise study schedule based on the supplied progress and available minutes.",
     };
     try {
@@ -342,6 +369,8 @@ app.post("/make-server-15330f1a/work", async (c) => {
         }),
         signal: AbortSignal.timeout(45000),
       });
+      if ([401, 402, 403].includes(response.status))
+        return c.json({ error: "AI provider access unavailable." }, 503);
       if (response.status === 429)
         return c.json({ error: "AI provider is busy. Try again shortly." }, 429);
       const data = await response.json();

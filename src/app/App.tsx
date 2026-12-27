@@ -10,10 +10,11 @@ import AppImage from "../AppImage";
 import { StudySearch, SavePrompt } from "../Guest";
 import { guestState, saveGuest, hasGuestWork, transferGuest, discardGuest } from "../store";
 import Theme, { restoreTheme } from "../Theme";
-import { ChevronDown, PanelLeft, UserRound } from "lucide-react";
+import { ChevronDown, PanelLeft, UserRound, Layers, Sparkles, ListChecks } from "lucide-react";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Public, info, Logo, lessons, skills, slugs, icons } from "../Public";
-import { api, ctx, account, session, remember, day } from "../store";
+import { ExpiredSession, api, ctx, account, session, remember, day } from "../store";
+const Tutor = lazy(() => import("../Tutor"));
 const Student = lazy(() => import("../Student"));
 const Exam = lazy(() => import("../Exam"));
 const Practice = lazy(() => import("../Practice"));
@@ -182,14 +183,17 @@ const menu = [
     icons[i],
   ]),
   ["ai-tutor", "AI Tutor", "এআই শিক্ষক", MessageCircle],
+  ["ai-tutor?tool=questions", "Question Generator", "প্রশ্ন তৈরি", ListChecks],
+  ["ai-tutor?tool=cue", "AI Cue Cards", "এআই কিউ কার্ড", Sparkles],
   ["learn", "Learning Library", "পাঠাগার", Library],
   ["vocabulary", "Vocabulary", "শব্দভাণ্ডার", BookOpen],
   ["grammar", "Grammar", "ব্যাকরণ", Languages],
+  ["speaking?cue=0", "Cue Cards", "কিউ কার্ড", Layers],
   ["results", "Test History", "ইতিহাস", History],
   ["achievements", "Achievements", "অর্জন", Trophy],
   ["bookmarks", "Bookmarks", "বুকমার্ক", BookMarked],
   ["notes", "Notes", "নোট", Notebook],
-  ["speaking?cue=0", "Cue Cards", "কিউ কার্ড", Notebook],
+
   ["settings", "Settings", "সেটিংস", Settings],
 ] as any[];
 function Loading() {
@@ -210,12 +214,14 @@ function Workspace({ path }: { path: string }) {
     [importing, setImporting] = useState(false),
     [offer, setOffer] = useState(() => !!session() && hasGuestWork()),
     [accountOpen, menuOpen] = useState(false),
+    [expired, setExpired] = useState(false),
     [more, M] = useState(false),
     [compact, collapse] = useState(() => localStorage.rail === "compact"),
     [closed, fold] = useState<number[]>([]),
     ref = useRef<any>({}),
     queue = useRef(Promise.resolve<any>(null));
   const page = path.split("/")[0];
+  const { search } = useLocation();
   const handle = useRef(session());
   useEffect(() => {
     M(false);
@@ -237,11 +243,19 @@ function Workspace({ path }: { path: string }) {
     function check() {
       if (session() !== handle.current) location.reload();
     }
+    const expire = () => setExpired(true);
+    window.addEventListener("account-expired", expire);
     window.addEventListener("storage", check);
     async function load() {
       const payload = !handle.current
         ? { state: { ...guestState }, guest: true }
-        : await api("load");
+        : await api("load").catch((e) => {
+            if (!(e instanceof ExpiredSession) || !live) throw e;
+            remember();
+            handle.current = null;
+            setExpired(false);
+            return { state: { ...guestState }, guest: true, expired: true };
+          });
       if (live && payload.guest)
         void api("catalog")
           .then(({ mockTitles, lesson }) => {
@@ -259,6 +273,7 @@ function Workspace({ path }: { path: string }) {
       .catch((e) => live && E(e.message));
     return () => {
       live = false;
+      window.removeEventListener("account-expired", expire);
       window.removeEventListener("storage", check);
     };
   }, []);
@@ -309,11 +324,13 @@ function Workspace({ path }: { path: string }) {
     sessionStorage.setItem("destination", "/" + path);
     return <Navigate replace to="/onboarding" />;
   }
-  const active = path.startsWith("learn/")
-    ? "learn"
-    : path.startsWith("practice/")
-      ? path.split("/").slice(0, 2).join("/")
-      : page;
+  const active = menu.some((row) => row[0] === path + search)
+    ? path + search
+    : path.startsWith("learn/")
+      ? "learn"
+      : path.startsWith("practice/")
+        ? path.split("/").slice(0, 2).join("/")
+        : page;
   const links = menu.map(([u, t, b, I]) => (
     <Link
       key={u}
@@ -351,6 +368,54 @@ function Workspace({ path }: { path: string }) {
           D((d: any) => ({ ...d, profile, name: profile.full_name })),
       }}
     >
+      {data.expired && (
+        <div className="savePrompt">
+          Your account session ended. You can continue as a guest.{" "}
+          <Link to="/login">Log in for saved progress</Link>
+          <button onClick={() => D({ ...data, expired: false })}>Dismiss</button>
+        </div>
+      )}
+      {expired && (
+        <form
+          className="savePrompt"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              const persist = !!localStorage.getItem("ielts-session");
+              const login = await account("login", {
+                ...Object.fromEntries(new FormData(e.currentTarget)),
+                remember: persist,
+              });
+              if (!data.ownerId || login.ownerId !== data.ownerId)
+                throw Error("Use the same account to reconnect.");
+              remember(login.handle, persist);
+              handle.current = login.handle;
+              setExpired(false);
+              save({});
+            } catch (err: any) {
+              E(err.message);
+            }
+          }}
+        >
+          <span>Session ended. Reconnect the same account without leaving this page.</span>
+          <input
+            required
+            name="username"
+            aria-label="Username or email"
+            placeholder="Username or email"
+            autoComplete="username"
+          />
+          <input
+            required
+            type="password"
+            aria-label="Password"
+            name="password"
+            autoComplete="current-password"
+            placeholder="Password"
+          />
+          <button>Reconnect account</button>
+        </form>
+      )}
       {offer && (
         <div className="savePrompt">
           <span>
@@ -404,7 +469,7 @@ function Workspace({ path }: { path: string }) {
             <>
               <aside className={more ? "expanded" : ""}>
                 <Logo />
-                {[0, 5, 9, 13].map((start, j) => {
+                {[0, 5, 9, 12, 16].map((start, j) => {
                   const hidden = closed.includes(start);
                   return (
                     <div className="railGroup" key={start}>
@@ -417,14 +482,14 @@ function Workspace({ path }: { path: string }) {
                       >
                         {
                           (bn
-                            ? ["পড়াশোনা", "দক্ষতা", "শিক্ষা", "ব্যক্তিগত"]
-                            : ["Study", "Skills", "Learning tools", "Personal"]
+                            ? ["পড়াশোনা", "দক্ষতা", "এআই", "শিক্ষা", "ব্যক্তিগত"]
+                            : ["Overview", "IELTS practice", "AI tools", "Resources", "Personal"]
                           )[j]
                         }
                         <ChevronDown size={14} />
                       </button>
                       <div className={hidden ? "folded" : ""}>
-                        {links.slice(start, [5, 9, 13, menu.length][j])}
+                        {links.slice(start, [5, 9, 12, 16, menu.length][j])}
                       </div>
                     </div>
                   );
@@ -531,13 +596,17 @@ function Workspace({ path }: { path: string }) {
             {prompt && !exam && (
               <SavePrompt key={prompt} message={prompt} onClose={() => promptSave("")} />
             )}
-            {path === "mock-tests/session/exam" ? (
-              <Exam key={location.search} />
-            ) : ["practice", "mock-tests", "ai-tutor", "speaking"].includes(page) ? (
-              <Practice key={path} path={path} />
-            ) : (
-              <Student key={path} path={path} />
-            )}
+            <Suspense fallback={<Loading />}>
+              {path === "mock-tests/session/exam" ? (
+                <Exam key={search} />
+              ) : page === "ai-tutor" ? (
+                <Tutor key={search} />
+              ) : ["practice", "mock-tests", "speaking"].includes(page) ? (
+                <Practice key={path + search} path={path} />
+              ) : (
+                <Student key={path} path={path} />
+              )}
+            </Suspense>
           </main>
         </div>
       )}
@@ -576,11 +645,7 @@ function Root() {
         <Link to="/">Return home</Link>
       </article>
     );
-  return (
-    <Suspense fallback={<Loading />}>
-      <Workspace path={path} />
-    </Suspense>
-  );
+  return <Workspace path={path} />;
 }
 const router = createBrowserRouter([
   {

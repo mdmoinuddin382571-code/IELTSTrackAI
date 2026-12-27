@@ -32,13 +32,31 @@ export default function Practice({ path }: { path: string }) {
     [consent, C] = useState(false),
     [part, P] = useState(selectedCue ? 2 : 1),
     [topic, U] = useState(selectedCue || "home");
+  const [cueEnd, setCueEnd] = useState(0),
+    [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!cueEnd) return;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((cueEnd - Date.now()) / 1000));
+      setSeconds(left);
+      if (!left) setCueEnd(0);
+    };
+    tick();
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [cueEnd]);
   const asking = useRef(false);
   const started = useRef(false),
     recognition = useRef<any>(null),
     queue = useRef(Promise.resolve()),
     running = useRef(false);
   const finish = (r: any) => {
-    save({ results: [r, ...(s.results || [])], [key]: [], resume: "" });
+    save({
+      results: [r, ...(s.results || [])],
+      [key]: [],
+      resume: "",
+      ...(r.skill === "Speaking" ? { [path]: [] } : {}),
+    });
     nav("/results/" + r.date);
   };
   const action = (op: string, value?: string[]) => {
@@ -250,6 +268,7 @@ export default function Practice({ path }: { path: string }) {
                           : part === 2
                             ? cuePrompt(topic)
                             : `How has the role of ${topic} in society changed over time?`;
+                      if (part === 2) setCueEnd(Date.now() + 180000);
                       save({ [path]: [q] });
                       if (window.speechSynthesis) speak(q);
                     }}
@@ -259,6 +278,18 @@ export default function Practice({ path }: { path: string }) {
                 </>
               )}
             </>
+          )}
+          {voice && messages[0]?.startsWith("Describe ") && (
+            <div className="savePrompt">
+              <span>
+                {seconds > 120
+                  ? `Preparation · ${seconds - 120}s`
+                  : seconds
+                    ? `Speaking · ${seconds}s`
+                    : "Part 2 · 1 minute to prepare, 2 minutes to speak"}
+              </span>
+              <button onClick={() => setCueEnd(Date.now() + 180000)}>Restart timer</button>
+            </div>
           )}
           {messages.map((m, j) => (
             <p
