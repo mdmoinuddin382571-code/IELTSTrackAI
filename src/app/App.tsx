@@ -248,6 +248,10 @@ function Loading() {
   );
 }
 function Workspace({ path }: { path: string }) {
+  const fold = (next: number[]) => {
+    setClosed(next);
+    localStorage.setItem("rail-closed", JSON.stringify(next));
+  };
   const [data, D] = useState<any>(),
     [error, E] = useState(""),
     [prompt, promptSave] = useState(""),
@@ -257,7 +261,14 @@ function Workspace({ path }: { path: string }) {
     [expired, setExpired] = useState(false),
     [more, M] = useState(false),
     [compact, collapse] = useState(() => localStorage.rail === "compact"),
-    [closed, fold] = useState<number[]>([]),
+    [closed, setClosed] = useState<number[]>(() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem("rail-closed") || "[]");
+        return Array.isArray(saved) ? saved.filter((n) => Number.isInteger(n)) : [];
+      } catch {
+        return [];
+      }
+    }),
     ref = useRef<any>({}),
     queue = useRef(Promise.resolve<any>(null));
   const page = path.split("/")[0];
@@ -526,6 +537,7 @@ function Workspace({ path }: { path: string }) {
                       <button
                         className="navLabel"
                         aria-expanded={!hidden}
+                        aria-controls={"rail-group-" + j}
                         onClick={() =>
                           fold(hidden ? closed.filter((x) => x !== j) : [...closed, j])
                         }
@@ -533,7 +545,8 @@ function Workspace({ path }: { path: string }) {
                         {bn ? bengali : title}
                         <ChevronDown size={14} />
                       </button>
-                      <div className={hidden ? "folded" : ""}>
+                      <div id={"rail-group-" + j} className={"railItems" + (hidden ? " folded" : "")} inert={hidden}>
+                        <div>
                         {items.map((item) =>
                           item[0] === "profile" && data.guest ? (
                             <Link key="login" to="/login" title="Sign in">
@@ -544,6 +557,7 @@ function Workspace({ path }: { path: string }) {
                             links[menu.indexOf(item)]
                           ),
                         )}
+                        </div>
                       </div>
                     </div>
                   );
@@ -573,7 +587,7 @@ function Workspace({ path }: { path: string }) {
                   className="railToggle"
                   aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
                   onClick={() => {
-                    if (!data.guest) localStorage.rail = compact ? "full" : "compact";
+                    localStorage.rail = compact ? "full" : "compact";
                     collapse(!compact);
                   }}
                 >
@@ -695,7 +709,7 @@ function Workspace({ path }: { path: string }) {
   );
 }
 function Root() {
-  const path = canonical(useLocation().pathname.slice(1).replace(/\/+$/, "")) || "dashboard";
+  const path = canonical(useLocation().pathname.slice(1).replace(/\/+$/, "")) || "welcome";
   useEffect(() => {
     window.scrollTo(0, 0);
     document.title =

@@ -5,15 +5,14 @@ import { useSyncExternalStore } from "react";
 const system = matchMedia("(prefers-color-scheme: dark)");
 const modes = ["System", "Light", "Dark"];
 const key = "ielts-theme";
-let temporary = "System";
 export function restoreTheme(theme: string) {
   if (modes.includes(theme)) {
     localStorage.setItem(key, theme);
     apply();
   }
 }
+// A theme is a device preference, not personal data, so guests keep it across refreshes too.
 function preference() {
-  if (!session()) return temporary;
   const saved = localStorage.getItem(key);
   return saved && modes.includes(saved) ? saved : "System";
 }
@@ -43,10 +42,8 @@ export default function Theme() {
         aria-label="Theme"
         value={mode}
         onChange={(e) => {
-          if (session()) {
-            localStorage.setItem(key, e.target.value);
-            student?.save({ theme: e.target.value });
-          } else temporary = e.target.value;
+          localStorage.setItem(key, e.target.value);
+          if (session()) student?.save({ theme: e.target.value });
           apply();
         }}
       >

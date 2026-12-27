@@ -89,7 +89,7 @@ try {
   await p.getByText("Browse all drills").click();
   await p.getByLabel("Drill status").selectOption("Saved");
   assert.equal(await p.locator(".drill").count(), 1);
-  assert.equal(await p.evaluate(() => localStorage.length + sessionStorage.length), 0);
+  assert.equal(await p.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((k) => !["ielts-theme", "rail", "rail-closed"].includes(k)).length), 0);
   await p.reload();
   await p.getByLabel("Drill status").selectOption("Saved");
   assert.equal(await p.locator(".drill").count(), 0);

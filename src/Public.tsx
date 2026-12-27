@@ -1,4 +1,5 @@
 import Theme from "./Theme";
+import { session } from "./store";
 import Preview from "./Preview";
 import AppImage from "./AppImage";
 import { useState, useEffect, useRef } from "react";
@@ -15,6 +16,11 @@ import {
   PenLine,
   Headphones,
   CalendarCheck,
+  ChartColumn,
+  ClipboardList,
+  MessageCircle,
+  Target,
+  Timer,
   X,
 } from "lucide-react";
 export const skills = ["Reading", "Writing", "Listening", "Speaking"];
@@ -102,13 +108,22 @@ const descriptions = [
   "Train your ear",
   "Speak with confidence",
 ];
-const nav = ["Practice", "Mock Tests", "AI Tutor", "Resources", "How It Works"];
+const nav = ["Features", "Practice", "AI Tools", "Mock Tests", "How It Works", "FAQ"];
+// Sections of the landing page. Every target exists, so no navigation or footer link is dead.
+const anchors: Record<string, string> = {
+  Features: "/#features",
+  "AI Tools": "/#ai-tools",
+  "How It Works": "/#how-it-works",
+  FAQ: "/#faq",
+};
+const target = (label: string) => anchors[label] ?? "/" + slug(label);
 const slug = (s: string) => s.toLowerCase().replaceAll(" ", "-");
 const menus: Record<string, string[]> = {
   Practice: ["Practice", ...skills, "AI Speaking"],
   Resources: ["Resources", "Learning Library", "Vocabulary", "Grammar", "Study Plan", "Progress"],
 };
 export function Header() {
+  const signedIn = !!session();
   const [open, set] = useState(false),
     [menu, select] = useState("");
   const header = useRef<HTMLElement>(null);
@@ -167,26 +182,42 @@ export function Header() {
                 )}
               </div>
             ) : (
-              <Link key={n} to={"/" + slug(n)}>
+              <Link key={n} to={target(n)}>
                 {n}
               </Link>
             ),
           )}
-          <Link className="lg:hidden" to="/login">
-            Log in
-          </Link>
-          <Link className="lg:hidden" to="/register">
-            Create an account
-          </Link>
+          {signedIn ? (
+            <Link className="lg:hidden" to="/dashboard">
+              Go to Dashboard
+            </Link>
+          ) : (
+            <>
+              <Link className="lg:hidden" to="/login">
+                Log in
+              </Link>
+              <Link className="lg:hidden" to="/register">
+                Create an account
+              </Link>
+            </>
+          )}
         </nav>
         <div className="row actions">
           <Theme />
-          <Link className="hidden lg:block" to="/login">
-            Log in
-          </Link>
-          <Link className="btn" to="/register">
-            Get Started Free <ArrowRight size={16} />
-          </Link>
+          {signedIn ? (
+            <Link className="btn" to="/dashboard">
+              Go to Dashboard <ArrowRight size={16} />
+            </Link>
+          ) : (
+            <>
+              <Link className="hidden lg:block" to="/login">
+                Log in
+              </Link>
+              <Link className="btn" to="/register">
+                Get Started <ArrowRight size={16} />
+              </Link>
+            </>
+          )}
           <button
             className="lg:hidden menu-toggle"
             aria-label="Menu"
@@ -204,6 +235,7 @@ export function Header() {
   );
 }
 function Landing() {
+  const signedIn = !!session();
   return (
     <main className="intro">
       <div className="wrap cover">
@@ -212,37 +244,28 @@ function Landing() {
             <Sparkles size={16} fill="currentColor" /> AI-powered IELTS preparation
           </div>
           <h1>
-            Reach your target
+            Master IELTS with
             <br />
             <span>
-              IELTS band.
+              AI-Powered Practice.
               <svg viewBox="0 0 388 20" aria-hidden="true">
                 <path d="M2 17Q123 -7 361 7Q397 11 383 16Q170 5 5 20Z" fill="#ffbf20" />
               </svg>
             </span>
           </h1>
           <p>
-            Practice all four skills, get instant AI feedback, and follow a personalized study plan
-            for IELTS Academic or General Training.
+            Prepare for your IELTS exam with realistic practice tests, intelligent feedback,
+            personalised learning and band score tracking.
           </p>
           <div className="introActions">
-            <Link className="btn" to="/register">
-              Start Practicing Free <ArrowRight size={19} />
+            <Link className="btn" to={signedIn ? "/dashboard" : "/register"}>
+              {signedIn ? "Go to Dashboard" : "Start Practicing"} <ArrowRight size={19} />
             </Link>
-            <button
-              className="btn light"
-              onClick={() => {
-                const el = document.getElementById("sample");
-                el?.focus({ preventScroll: true });
-                el?.scrollIntoView({
-                  behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-                    ? "instant"
-                    : "smooth",
-                });
-              }}
-            >
-              <CirclePlay size={21} /> Try a Demo
-            </button>
+            {!signedIn && (
+              <Link className="btn light" to="/dashboard">
+                <CirclePlay size={21} /> Explore as Guest
+              </Link>
+            )}
           </div>
           <div className="benefits">
             <span>
@@ -252,6 +275,10 @@ function Landing() {
             <span>
               <Check />
               No credit card required
+            </span>
+            <span>
+              <Check />
+              Guest access, no account needed
             </span>
           </div>
         </div>
@@ -319,6 +346,81 @@ function Landing() {
     </main>
   );
 }
+function Sections() {
+  const ai = [
+    [MessageCircle, "AI Tutor", "Ask about grammar, vocabulary or strategy and get explanations in English or Bangla.", "/ai-tutor"],
+    [PenLine, "Writing evaluation", "Submit Task 1 or Task 2 for criterion-by-criterion feedback and an unofficial band estimate.", "/practice/writing?evaluate=1"],
+    [Mic, "AI Speaking examiner", "Answer follow-up questions aloud. Feedback covers vocabulary, grammar and coherence from your transcript. Pronunciation is not assessed.", "/speaking?examiner=1"],
+    [Target, "Study plan", "Set a test date and a daily time budget; tasks favour your weaker skills.", "/study-plan"],
+    [ChartColumn, "Progress analytics", "Accuracy by question type, recent attempts and score history in one place.", "/progress"],
+    [ClipboardList, "Question generator", "Create short original drills on a topic, with an explained answer key.", "/ai-tutor?tool=questions"],
+  ] as const;
+  return (
+    <>
+      <section className="wrap featureBand" id="features" tabIndex={-1}>
+        <label>WHAT YOU GET</label>
+        <h2>Everything for the four IELTS skills</h2>
+        <div className="featureGrid">
+          {[
+            ["Realistic exam screens", "Timed sections, question navigator, flagging and autosave, as on test day."],
+            ["Original practice papers", "Reading passages of 2,000+ words and four-part Listening recordings with full answer review."],
+            ["Honest scoring", "Raw scores convert to approximate bands. Everything is labelled an estimate, never an official result."],
+            ["Practice as a guest", "Try the tools immediately. Create an account whenever you want to keep your progress."],
+          ].map(([t, d]) => (
+            <div className="panel" key={t}>
+              <h3>{t}</h3>
+              <p>{d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="wrap featureBand" id="ai-tools" tabIndex={-1}>
+        <label>AI TOOLS</label>
+        <h2>Feedback that tells you what to fix</h2>
+        <div className="aiGrid">
+          {ai.map(([Icon, t, d, u]) => (
+            <Link className="panel aiCard" key={t} to={u}>
+              <Icon size={24} aria-hidden="true" />
+              <h3>{t}</h3>
+              <p>{d}</p>
+              <strong>
+                Open <ArrowRight size={15} />
+              </strong>
+            </Link>
+          ))}
+        </div>
+        <small>AI feedback can be wrong. Scores are unofficial practice estimates.</small>
+      </section>
+      <section className="wrap mockBand" id="mock-tests" tabIndex={-1}>
+        <div>
+          <label>FULL MOCK TESTS</label>
+          <h2>Sit the whole test, in order</h2>
+          <p>
+            One coordinated session: Listening, Reading, Writing, then Speaking. The clock runs on
+            the server, answers save as you go, and every module has its own report.
+          </p>
+          <Link className="btn" to="/mock-tests">
+            Open mock tests <ArrowRight size={17} />
+          </Link>
+        </div>
+        <ul>
+          {[
+            ["Listening", "4 parts · 40 questions · 30 min"],
+            ["Reading", "3 passages · 40 questions · 60 min"],
+            ["Writing", "Task 1 and Task 2 · 60 min"],
+            ["Speaking", "Parts 1–3 · 13 min"],
+          ].map(([m, d]) => (
+            <li key={m}>
+              <Timer size={18} aria-hidden="true" />
+              <b>{m}</b>
+              <span>{d}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
 function SkillLinks() {
   return (
     <section className="wrap skillLinks">
@@ -360,6 +462,14 @@ export const info: Record<string, string> = {
 };
 export function Public({ page }: { page: string }) {
   const home = !page;
+  useEffect(() => {
+    if (!home || !location.hash) return;
+    const el = document.getElementById(location.hash.slice(1));
+    el?.scrollIntoView({
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+    el?.focus({ preventScroll: true });
+  }, [home, location.hash]);
   return (
     <>
       <Header />
@@ -367,6 +477,7 @@ export function Public({ page }: { page: string }) {
         <>
           <Landing />
           <SkillLinks />
+          <Sections />
         </>
       )}
       <div className="wrap sections">
@@ -409,7 +520,7 @@ export function Public({ page }: { page: string }) {
               </div>
             )}
             {(home || page === "how-it-works") && (
-              <article>
+              <article id="how-it-works" tabIndex={-1}>
                 <label>HOW IT WORKS</label>
                 <h2>From your first step to test day</h2>
                 <div className="grid sm:grid-cols-4 gap-5">
@@ -488,20 +599,17 @@ export function Public({ page }: { page: string }) {
             )}
             {home && (
               <>
+                <section id="faq" tabIndex={-1}>
                 <h2>Frequently asked questions</h2>
                 {[
-                  [
-                    "Is IELTS Track AI official?",
-                    "No. We offer independent preparation and do not issue official scores.",
-                  ],
-                  [
-                    "Which test types can I study?",
-                    "Choose Academic or General Training when setting your goals.",
-                  ],
-                  [
-                    "Can I learn in Bangla?",
-                    "Yes. Selected lessons and AI explanations support Bangla. Exam prompts remain in English.",
-                  ],
+                  ["Is IELTS Track AI official?", "No. It is independent preparation and never issues official scores. Practice material is original."],
+                  ["Can I try it without an account?", "Yes. Choose Explore as Guest. Guest progress lasts until you refresh or close the tab. Create an account to keep it, and you can transfer your guest session when you sign up."],
+                  ["How do I create an account?", "Register with a username and password, or use Continue with Google. A recovery email is optional and is confirmed with a code."],
+                  ["How do the AI evaluations work?", "Writing and Speaking responses are assessed against the public IELTS criteria. Speaking is judged from your transcript, so pronunciation is not assessed. Results are estimates."],
+                  ["How are band scores estimated?", "Listening and Reading raw scores convert to approximate bands. Writing bands come from AI feedback. None are official, and a full mock only gives an overall band when all four modules are assessed."],
+                  ["What practice is available?", "Reading, Listening, Writing and Speaking practice, timed full mock tests, a study planner, vocabulary, grammar and a resource library."],
+                  ["Is my progress saved?", "Signed-in progress is stored in your account. Guest progress is kept in memory only."],
+                  ["Can I learn in Bangla?", "Yes. Selected lessons and AI explanations support Bangla. Exam prompts remain in English."],
                 ].map(([q, a]) => (
                   <details key={q}>
                     <summary>
@@ -511,15 +619,23 @@ export function Public({ page }: { page: string }) {
                     <p>{a}</p>
                   </details>
                 ))}
+                </section>
               </>
             )}
           </>
         )}
-        <div className="center">
-          <h2>Revise Better. Score Higher.</h2>
-          <Link className="btn" to="/register">
-            Get Started Free <ArrowRight />
-          </Link>
+        <div className="center finalCta">
+          <h2>{home ? "Your IELTS Journey Starts Here" : "Revise Better. Score Higher."}</h2>
+          <div className="introActions">
+            <Link className="btn" to={session() ? "/dashboard" : "/register"}>
+              {session() ? "Go to Dashboard" : "Start Practicing"} <ArrowRight />
+            </Link>
+            {!session() && (
+              <Link className="btn light" to="/dashboard">
+                Explore as Guest
+              </Link>
+            )}
+          </div>
         </div>
       </div>
       <footer>
@@ -528,7 +644,7 @@ export function Public({ page }: { page: string }) {
           <div className="flex flex-wrap gap-5 my-6">
             {["About", ...nav, "AI Speaking", "Privacy", "Terms", "AI Disclaimer", "Contact"].map(
               (x) => (
-                <Link key={x} to={"/" + slug(x)}>
+                <Link key={x} to={target(x)}>
                   {x}
                 </Link>
               ),

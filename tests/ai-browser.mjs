@@ -94,7 +94,7 @@ try {
       );
     }
   }
-  assert.equal(await p.evaluate(() => localStorage.length + sessionStorage.length), 0);
+  assert.equal(await p.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((k) => !["ielts-theme", "rail", "rail-closed"].includes(k)).length), 0);
   await p.locator(".planTask a").nth(1).click();
   await button("Mark complete").click();
   await p.locator('a[href^="/study-plan?date="]').click();

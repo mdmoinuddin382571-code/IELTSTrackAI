@@ -145,7 +145,7 @@ try {
     exam.results.map((r) => r.score),
     [1, 40, null, null],
   );
-  assert.equal(await p.evaluate(() => localStorage.length + sessionStorage.length), 0);
+  assert.equal(await p.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((k) => !["ielts-theme", "rail", "rail-closed"].includes(k)).length), 0);
   await p.getByText("Create account", { exact: true }).click();
   await p.locator("[name=name]").fill("Student");
   await p.locator("[name=username]").fill("student");

@@ -68,7 +68,7 @@ try {
   await p.getByText("Switch to Task 2").waitFor();
   await button("Submit for AI assessment").click();
   await p.getByText("Fixture assessment").waitFor();
-  assert.equal(await p.evaluate(() => localStorage.length + sessionStorage.length), 0);
+  assert.equal(await p.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((k) => !["ielts-theme", "rail", "rail-closed"].includes(k)).length), 0);
   assert.deepEqual(errors, []);
   console.log(
     "44 Writing tasks, 15 figure dialogs, dark mobile, timer, drafts and fixture assessment passed",

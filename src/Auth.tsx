@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Eye, EyeOff } from "lucide-react";
-import { Logo, Photos, lessons } from "./Public";
+import { Logo, lessons } from "./Public";
+import AuthStage from "./AuthScene";
 import { account, remember } from "./store";
 import { destination } from "./routes";
 import { finishGoogle, startGoogle } from "./oauth";
@@ -189,184 +190,214 @@ export default function Auth({ page }: { page: string }) {
     lessons.length,
   );
   return (
-    <main className="wrap hero">
-      <div>
-        <Logo />
-        <br />
-        <h2>
-          {register
-            ? "Create your account"
-            : login
-              ? "Welcome back"
-              : sent
-                ? "Reset password"
-                : "Forgot password?"}
-        </h2>
-        {!recovery && <GoogleButton register={register} next={next} />}
-        <form
-          className="grid gap-3 max-w-md"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (busy) return;
-            B(true);
-            M("");
-            const values = Object.fromEntries(new FormData(e.currentTarget));
-            try {
-              if (recovery) {
-                if (!sent) {
-                  await account("recover", { ...values, method });
-                  S(String(values.contact));
-                } else {
-                  await account("reset", { ...values, method, contact: sent });
-                  remember();
-                  M("Password updated. Returning to sign in…");
-                  setTimeout(() => location.replace("/login"), 1800);
-                  return;
-                }
-              } else {
-                const persist = register || !!values.remember;
-                if (register && values.password !== values.confirm) {
-                  M("Passwords do not match.");
-                  B(false);
-                  return;
-                }
-                const { recovery: recoveryEmail, ...fields } = values;
-                const { handle } = await account(page, { ...fields, remember: persist });
-                remember(handle, persist);
-                const contact = String(recoveryEmail || "").trim();
-                if (register && contact) {
-                  // The email is only trusted after the code is confirmed in Settings.
-                  try {
-                    await account("enroll", { method: "email", contact, current: values.password });
-                    sessionStorage.setItem("pending-recovery", contact);
-                    navigate("/settings", { replace: true });
-                  } catch (e: any) {
-                    M(
-                      `Account created. ${e.message} You can add a recovery email later in Settings.`,
-                    );
-                    setTimeout(() => navigate(next, { replace: true }), 2800);
+    <main className="authShell">
+      <section className="authPane">
+        <div className="authInner">
+          <Logo />
+          <h1>
+            {register
+              ? "Create your account"
+              : login
+                ? "Welcome back"
+                : sent
+                  ? "Reset password"
+                  : "Forgot password?"}
+          </h1>
+          <p className="lede">
+            {register
+              ? "Start practising in minutes. It is free to use."
+              : login
+                ? "Sign in to continue your IELTS preparation."
+                : sent
+                  ? "Enter the code we sent and choose a new password."
+                  : "Enter your recovery method and we will send a verification code."}
+          </p>
+          {!recovery && <GoogleButton register={register} next={next} />}
+          <form
+            className="authForm"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (busy) return;
+              B(true);
+              M("");
+              const values = Object.fromEntries(new FormData(e.currentTarget));
+              try {
+                if (recovery) {
+                  if (!sent) {
+                    await account("recover", { ...values, method });
+                    S(String(values.contact));
+                  } else {
+                    await account("reset", { ...values, method, contact: sent });
+                    remember();
+                    M("Password updated. Returning to sign in…");
+                    setTimeout(() => location.replace("/login"), 1800);
+                    return;
                   }
+                } else {
+                  const persist = register || !!values.remember;
+                  if (register && values.password !== values.confirm) {
+                    M("Passwords do not match.");
+                    B(false);
+                    return;
+                  }
+                  const { recovery: recoveryEmail, ...fields } = values;
+                  const { handle } = await account(page, { ...fields, remember: persist });
+                  remember(handle, persist);
+                  const contact = String(recoveryEmail || "").trim();
+                  if (register && contact) {
+                    // The email is only trusted after the code is confirmed in Settings.
+                    try {
+                      await account("enroll", {
+                        method: "email",
+                        contact,
+                        current: values.password,
+                      });
+                      sessionStorage.setItem("pending-recovery", contact);
+                      navigate("/settings", { replace: true });
+                    } catch (e: any) {
+                      M(
+                        `Account created. ${e.message} You can add a recovery email later in Settings.`,
+                      );
+                      setTimeout(() => navigate(next, { replace: true }), 2800);
+                    }
+                    return;
+                  }
+                  navigate(next, { replace: true });
                   return;
                 }
-                navigate(next, { replace: true });
-                return;
+              } catch (e: any) {
+                M(e.message);
               }
-            } catch (e: any) {
-              M(e.message);
-            }
-            B(false);
-          }}
-        >
-          {register && (
-            <label>
-              Full name
-              <input required name="name" maxLength={100} autoComplete="name" />
-            </label>
-          )}
-          {!recovery && (
-            <label>
-              {legacy ? "Existing account email" : "Username"}
-              <input
-                key={String(legacy)}
-                required
-                name="username"
-                type={legacy ? "email" : "text"}
-                autoCapitalize="none"
-                autoComplete="username"
-                pattern={legacy ? undefined : "[a-zA-Z0-9_]{3,24}"}
-                title={legacy ? undefined : "3–24 letters, numbers or underscores"}
-              />
-              {register && <small>3–24 letters, numbers or underscores</small>}
-            </label>
-          )}
-          {recovery &&
-            (sent ? (
-              <>
-                <p>
-                  If this method is verified and delivery is configured, enter the code sent to{" "}
-                  {sent}.
-                </p>
-                <Code />
-                <button
-                  type="button"
-                  onClick={() => {
-                    S("");
-                    M("");
-                  }}
-                >
-                  Try another method
-                </button>
-              </>
-            ) : (
-              <>
-                <label>
-                  Recover using
-                  <select value={method} onChange={(e) => methodSet(e.target.value)}>
-                    <option value="email">Email</option>
-                    <option value="phone">Text message</option>
-                  </select>
-                </label>
-                <Contact method={method} />
-              </>
-            ))}
-          {(!recovery || sent) && (
-            <Password current={login} label={sent ? "New password" : "Password"} />
-          )}
-          {register && <Password label="Confirm password" field="confirm" />}
-          {register && (
-            <label>
-              Recovery email (optional)
-              <input
-                name="recovery"
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-              />
-              <small>We email a code to confirm it. It is used only to recover your account.</small>
-            </label>
-          )}
-          {login && (
-            <div className="row flex-wrap">
+              B(false);
+            }}
+          >
+            {register && (
               <label>
-                <input type="checkbox" name="remember" defaultChecked /> Remember me
+                Full name
+                <input required name="name" maxLength={100} autoComplete="name" />
               </label>
-              <Link to="/forgot-password">Forgot password?</Link>
-            </div>
-          )}
-          {register && (
-            <small>
-              By continuing you agree to our <Link to="/terms">Terms</Link> and{" "}
-              <Link to="/privacy">Privacy Policy</Link>.
-            </small>
-          )}
-          {msg && <p role="status">{msg}</p>}
-          <button className="btn w-full" disabled={busy}>
-            {busy
-              ? "Please wait…"
-              : register
-                ? "Create My Account"
-                : login
-                  ? "Sign In"
-                  : sent
-                    ? "Save new password"
-                    : "Send verification code"}
-          </button>
-          {login && (
-            <button type="button" onClick={() => L(!legacy)}>
-              {legacy ? "Sign in with username" : "Already have an email-based account?"}
+            )}
+            {!recovery && (
+              <label>
+                {legacy ? "Existing account email" : "Username"}
+                <input
+                  key={String(legacy)}
+                  required
+                  name="username"
+                  type={legacy ? "email" : "text"}
+                  autoCapitalize="none"
+                  autoComplete="username"
+                  pattern={legacy ? undefined : "[a-zA-Z0-9_]{3,24}"}
+                  title={legacy ? undefined : "3–24 letters, numbers or underscores"}
+                />
+                {register && <small>3–24 letters, numbers or underscores</small>}
+              </label>
+            )}
+            {recovery &&
+              (sent ? (
+                <>
+                  <p>
+                    If this method is verified and delivery is configured, enter the code sent to{" "}
+                    {sent}.
+                  </p>
+                  <Code />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      S("");
+                      M("");
+                    }}
+                  >
+                    Try another method
+                  </button>
+                </>
+              ) : (
+                <>
+                  <label>
+                    Recover using
+                    <select value={method} onChange={(e) => methodSet(e.target.value)}>
+                      <option value="email">Email</option>
+                      <option value="phone">Text message</option>
+                    </select>
+                  </label>
+                  <Contact method={method} />
+                </>
+              ))}
+            {(!recovery || sent) && (
+              <Password current={login} label={sent ? "New password" : "Password"} />
+            )}
+            {register && <Password label="Confirm password" field="confirm" />}
+            {register && (
+              <details>
+                <summary>Add a recovery email (optional)</summary>
+                <label>
+                  Recovery email
+                  <input
+                    name="recovery"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                  />
+                  <small>
+                    We email a code to confirm it. It is used only to recover your account.
+                  </small>
+                </label>
+              </details>
+            )}
+            {login && (
+              <div className="row flex-wrap">
+                <label>
+                  <input type="checkbox" name="remember" defaultChecked /> Remember me
+                </label>
+                <Link to="/forgot-password">Forgot password?</Link>
+              </div>
+            )}
+            {register && (
+              <small>
+                By continuing you agree to our <Link to="/terms">Terms</Link> and{" "}
+                <Link to="/privacy">Privacy Policy</Link>.
+              </small>
+            )}
+            {msg && (
+              <p
+                className={"formMsg" + (/^Password updated/.test(msg) ? " ok" : "")}
+                role={/^Password updated/.test(msg) ? "status" : "alert"}
+              >
+                {msg}
+              </p>
+            )}
+            <button className="submit" disabled={busy} aria-busy={busy}>
+              {busy && <span className="spin" aria-hidden="true" />}
+              {busy
+                ? "Please wait…"
+                : register
+                  ? "Create My Account"
+                  : login
+                    ? "Sign In"
+                    : sent
+                      ? "Save new password"
+                      : "Send verification code"}
             </button>
-          )}
-        </form>
-        <p>
-          <Link to={(login ? "/register" : "/login") + "?next=" + encodeURIComponent(next)}>
-            {login ? "Create a free account" : "Back to sign in"}
-          </Link>
-        </p>
-        <Link className="btn light" to="/">
-          Continue as guest →
-        </Link>
-      </div>
-      <Photos />
+            {login && (
+              <button type="button" className="authLink" onClick={() => L(!legacy)}>
+                {legacy
+                  ? "Sign in with your username instead"
+                  : "Sign in with an email address instead"}
+              </button>
+            )}
+          </form>
+          <p className="authAlt">
+            {register ? "Already have an account?" : login ? "New to IELTS Track AI?" : ""}
+            <Link to={(login ? "/register" : "/login") + "?next=" + encodeURIComponent(next)}>
+              {login ? "Create an account" : register ? "Sign in" : "Back to sign in"}
+            </Link>
+          </p>
+          <p className="authGuest">
+            <Link to="/dashboard">Continue as guest</Link> · no account needed
+          </p>
+        </div>
+      </section>
+      <AuthStage />
     </main>
   );
 }
