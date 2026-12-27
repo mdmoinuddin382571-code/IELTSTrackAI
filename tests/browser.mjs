@@ -88,6 +88,19 @@ try {
     await p.getByRole("button", { name, exact: true }).click();
     await p.getByRole("heading", { name: /comparing generations/ }).waitFor();
   }
+  await go("practice/reading");
+  await p.getByLabel("Theme").selectOption("Dark");
+  await p.getByLabel("Collapse sidebar").click();
+  await p.getByLabel("Save Cooling the city").click();
+  await p.reload();
+  await p.getByLabel("Expand sidebar").click();
+  assert.equal(await p.locator("html").getAttribute("data-theme"), "dark");
+  await p.getByLabel("Drill status").selectOption("Saved");
+  assert.equal(await p.locator(".drill").count(), 1);
+  await go("speaking");
+  await p.getByLabel("Search drills").fill("journey");
+  await p.getByText("Use prompt", { exact: false }).click();
+  assert.equal(await p.getByLabel("Topic", { exact: true }).inputValue(), "a journey");
   assert.deepEqual(errors, []);
   console.log("Chromium fixture passed");
 } finally {

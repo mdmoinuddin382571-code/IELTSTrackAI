@@ -1,3 +1,4 @@
+import Drills from "./Drills";
 import ExamLobby from "./ExamLobby";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -18,6 +19,7 @@ export default function Practice({ path }: { path: string }) {
     n = Number(id),
     key = "draft:" + path,
     answers: string[] = s[key] || [];
+  const selectedCue = cue[Number(new URLSearchParams(location.search).get("cue") ?? -1)];
   const [query, Q] = useState(""),
     [error, E] = useState(""),
     [busy, B] = useState(false),
@@ -28,8 +30,8 @@ export default function Practice({ path }: { path: string }) {
     [index, I] = useState(0),
     [status, T] = useState(""),
     [consent, C] = useState(false),
-    [part, P] = useState(1),
-    [topic, U] = useState("home");
+    [part, P] = useState(selectedCue ? 2 : 1),
+    [topic, U] = useState(selectedCue || "home");
   const asking = useRef(false);
   const started = useRef(false),
     recognition = useRef<any>(null),
@@ -204,7 +206,7 @@ export default function Practice({ path }: { path: string }) {
     };
     return (
       <>
-        <h2>{voice ? "Speaking examiner" : "AI Tutor"}</h2>
+        <h2>{voice ? "Speaking suite" : "AI Tutor"}</h2>
         {voice && (
           <Link className="panel mb-5" to="/mock-tests?module=Speaking">
             Full Speaking test · 3 parts · 13 minutes →
@@ -218,6 +220,7 @@ export default function Practice({ path }: { path: string }) {
         <div className="panel">
           {voice && (
             <>
+              <h3>Speaking examiner</h3>
               <Wave />
               <p>English · {status || "Ready"} · Pronunciation not assessed</p>
               {!messages.length && (
@@ -359,20 +362,23 @@ export default function Practice({ path }: { path: string }) {
           )}
           {warning}
         </div>
+        {voice && !messages.length && (
+          <Drills
+            skill={3}
+            choose={(topic) => {
+              P(2);
+              U(topic);
+              document.querySelector<HTMLSelectElement>('select[aria-label="Topic"]')?.focus();
+            }}
+          />
+        )}
       </>
     );
   }
-  const items = [
-    ...passages.map(([title], j) => ({ title, skill: j < 3 ? 0 : 2, id: j % 3 })),
-    ...writing
-      .map((title, j) => ({ title, skill: 1, id: j }))
-      .filter((x) => x.id >= 10 || (s.type === "Academic" ? x.id < 5 : x.id >= 5)),
-    { title: "Voice conversation · Parts 1–3", skill: 3, id: 0 },
-  ].filter((x) => (i < 0 || x.skill === i) && x.title.toLowerCase().includes(query.toLowerCase()));
   if (!id || !Number.isInteger(n) || n < 0 || i < 0 || n >= (i === 1 ? writing.length : 3))
     return (
       <>
-        <h2>{skills[i] || "All skills"} practice</h2>
+        <h2>{skills[i] ? `${skills[i]} suite` : "All skills practice"}</h2>
         <Link className="panel row mb-5" to={"/mock-tests?module=" + (skills[i] || "Full")}>
           <div>
             <h3>{skills[i] ? `Full ${skills[i]} test` : "Full IELTS mock examination"}</h3>
@@ -386,7 +392,7 @@ export default function Practice({ path }: { path: string }) {
           </div>
           <span className="btn">Open test →</span>
         </Link>
-        <h3>Short practice sessions</h3>
+
         <div className="flex flex-wrap gap-3 mb-4">
           {["All", ...skills].map((x, j) => (
             <Link
@@ -398,34 +404,7 @@ export default function Practice({ path }: { path: string }) {
             </Link>
           ))}
         </div>
-        <input
-          type="search"
-          placeholder="Search topics"
-          value={query}
-          onChange={(e) => Q(e.target.value)}
-        />
-        <div className="cards">
-          {!items.length && "No matching exercises."}
-          {items.map((x) => (
-            <Link
-              className={`panel tone${x.skill}`}
-              key={x.title}
-              to={x.skill === 3 ? "/speaking" : `/practice/${slugs[x.skill]}/${x.id}`}
-            >
-              <label>
-                {skills[x.skill]} ·{" "}
-                {x.skill === 1
-                  ? x.id < 10
-                    ? "Task 1 · 20 min"
-                    : "Task 2 · 40 min"
-                  : x.skill === 3
-                    ? "Self-paced"
-                    : "3 questions · 5 min"}
-              </label>
-              <h3>{x.title.split("\n")[0]}</h3>Start practice →
-            </Link>
-          ))}
-        </div>
+        <Drills skill={i} />
       </>
     );
   const write = i === 1,

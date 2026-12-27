@@ -1,3 +1,4 @@
+import Theme from "./Theme";
 import Preview from "./Preview";
 import AppImage from "./AppImage";
 import { useState, useEffect, useRef } from "react";
@@ -179,6 +180,7 @@ export function Header() {
           </Link>
         </nav>
         <div className="row actions">
+          <Theme />
           <Link className="hidden lg:block" to="/login">
             Log in
           </Link>

@@ -78,6 +78,22 @@ export default function Student({ path }: { path: string }) {
     [value, V] = useState(""),
     [msg, M] = useState(""),
     [idx, I] = useState(0);
+  const [exams, setExams] = useState<any[]>();
+  const [examError, setExamError] = useState("");
+  useEffect(() => {
+    if (demo || !s.ready || id || !["dashboard", "progress", "results"].includes(page)) return;
+    let live = true;
+    api("exam", { action: "list" })
+      .then(({ list }) => {
+        if (live) setExams(list);
+      })
+      .catch(() => {
+        if (live) setExamError("Exam history unavailable. Try again later.");
+      });
+    return () => {
+      live = false;
+    };
+  }, [demo, s.ready, page, id]);
   const results: any[] = s.results || [],
     completed = Object.keys(s).filter((k) => k.startsWith("done:") && s[k]),
     xp = completed.length * 10 + new Set(results.map((r) => r.title)).size * 25,
@@ -287,7 +303,39 @@ export default function Student({ path }: { path: string }) {
     );
   const history = (
     <div className="panel">
-      <h3>Recent results</h3>
+      <h3>Recent examinations</h3>
+      {demo ? (
+        <p>Sign in to save exam results.</p>
+      ) : !exams ? (
+        <p role="status">{examError || "Loading examinations…"}</p>
+      ) : !exams.length ? (
+        <Link to="/mock-tests">Set up your first mock test →</Link>
+      ) : (
+        exams.map((row) => (
+          <Link
+            key={row.id}
+            className="row flex-wrap py-4 border-b border-slate-200"
+            to={"/mock-tests/session/exam?id=" + encodeURIComponent(row.id)}
+          >
+            <div>
+              {row.academic ? "Academic" : "General Training"} ·{" "}
+              {row.practice ? "Practice" : "Timed"} ·{" "}
+              {new Date(row.created_at).toLocaleDateString()}
+              <small className="block">
+                {row.incomplete ? "Incomplete · " : ""}
+                {row.results
+                  .map(
+                    (r: any) =>
+                      `${r.module}${r.score != null ? ` ${r.score}/40` : ""}${r.band != null ? ` · Est. band ${r.band}` : ""}`,
+                  )
+                  .join(" / ")}
+              </small>
+            </div>
+            {row.finished ? "Review" : "Resume"} →
+          </Link>
+        ))
+      )}
+      <h3 className="mt-6">Recent results</h3>
       {!results.length && <p>Complete a practice set to see your results.</p>}
       {results.map((r) => (
         <Link className="row py-4 border-b border-gray-200" key={r.date} to={"/results/" + r.date}>
@@ -451,8 +499,9 @@ export default function Student({ path }: { path: string }) {
   return (
     <div className="bento">
       <section className="welcome">
+        <AppImage className="campus" src="/campus.webp" alt="" width={1920} height={640} />
         <span>
-          {s.type} ·{" "}
+          <CalendarDays size={16} /> {s.type} ·{" "}
           {remaining === 0
             ? "Exam today"
             : remaining > 0
@@ -469,55 +518,20 @@ export default function Student({ path }: { path: string }) {
           {s.resume ? "Resume practice" : "Continue learning"}
           <ArrowRight size={18} />
         </Link>
-        <svg viewBox="0 0 220 180" aria-hidden="true">
-          <path fill="#ffffff14" d="M0 180 84 64l46 58L170 70l50 60v50Z" />
-          <path
-            d="M55 197C5 112 201 159 142 87S130 33 160 31"
-            fill="none"
-            stroke="#89dafa"
-            strokeWidth="2"
-            strokeDasharray="5 6"
-          />
-          <path fill="white" d="m134 21 72-15-35 60-9-29z" />
-          <path fill="#38BDF8" d="m162 37 44-31-51 27-3 18z" />
-          <path fill="#bfdbfe" d="m152 51 10-14 3 9z" />
-          <path
-            fill="#FBBF24"
-            d="M70 45q2 12 12 13-10 1-12 13-1-12-12-13 11-1 12-13M188 88l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"
-          />
-        </svg>
       </section>
       {!demo && !profile?.email && !profile?.phone && (
         <Link className="panel col-span-full" to="/settings">
           Add a verified recovery method so you can reset your password →
         </Link>
       )}
-      <Link to="/progress" className="panel band">
-        <div className="ring">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="44" />
-            <circle
-              cx="50"
-              cy="50"
-              r="44"
-              pathLength="100"
-              strokeDasharray={`${(Number(estimate) / 9) * 100} 100`}
-            />
-          </svg>
-          {estimate || "—"}
-        </div>
-        <div>
-          <small>Overall band</small>
-          <h3>{estimate ? "Self-estimate" : "Not assessed"}</h3>
-          <span>
-            <Target size={17} /> Target {s.target}
-          </span>
-        </div>
-      </Link>
       <div className="skillDeck">
         {skills.map((t, i) => {
           const Icon = icons[i];
           const attempts = results.filter((r) => r.skill === t).length;
+          const latest = exams
+            ?.filter((row) => row.finished && row.academic === (s.type !== "General Training"))
+            .flatMap((row) => row.results)
+            .find((r) => r.module === t && r.band != null);
           return (
             <Link className={`panel tone${i}`} key={t} to={"/practice/" + slugs[i]}>
               <div className="row">
@@ -533,7 +547,8 @@ export default function Student({ path }: { path: string }) {
               <h3>{t}</h3>
               <small>
                 Target {s.targets?.[i] || s.target} · {attempts}{" "}
-                {attempts === 1 ? "attempt" : "attempts"}
+                {attempts === 1 ? "drill" : "drills"}
+                {latest && <strong className="block">Est. band {latest.band}</strong>}
               </small>
             </Link>
           );
@@ -559,6 +574,28 @@ export default function Student({ path }: { path: string }) {
           <Flame color="#F97316" /> {streak}-day streak
         </h3>
       </section>
+      <Link to="/progress" className="panel band">
+        <div className="ring">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="44" />
+            <circle
+              cx="50"
+              cy="50"
+              r="44"
+              pathLength="100"
+              strokeDasharray={`${(Number(estimate) / 9) * 100} 100`}
+            />
+          </svg>
+          {estimate || "—"}
+        </div>
+        <div>
+          <small>Overall band</small>
+          <h3>{estimate ? "Self-estimate" : "Not assessed"}</h3>
+          <span>
+            <Target size={17} /> Target {s.target}
+          </span>
+        </div>
+      </Link>
       <Link className="panel milestones" to="/achievements">
         <div className="row">
           <h3>

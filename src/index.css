@@ -106,7 +106,7 @@
   textarea,
   select {
     border: 1px solid #cdd5de;
-    background: white;
+    background: var(--surface);
     border-radius: 10px;
     padding: 12px;
     width: 100%;
@@ -202,12 +202,12 @@ header .btn,
 }
 .light {
   box-shadow: 0 2px 5px #142d4e06;
-  background: white;
+  background: var(--surface);
   color: var(--ink);
   border: 1px solid #dcd9d1;
 }
 .light:hover {
-  background: #edf5ff;
+  background: light-dark(#edf5ff, var(--raised));
   color: var(--navy);
 }
 .play {
@@ -233,7 +233,7 @@ header .btn,
 }
 .badge {
   border: 1px solid #e6dece;
-  background: #fffdf9;
+  background: light-dark(#fffdf9, var(--canvas));
   font-size: 11.5px;
   letter-spacing: 1px;
   font-weight: 650;
@@ -279,11 +279,11 @@ header .btn,
   font-size: 13px;
   gap: 7px;
   margin-top: 23px;
-  color: #485361;
+  color: light-dark(#485361, var(--muted));
 }
 .checks svg {
   width: 17px;
-  color: #16835d;
+  color: light-dark(#16835d, #98bcff);
   stroke-width: 2.6;
 }
 .checks svg + svg {
@@ -321,7 +321,7 @@ header .btn,
 .float {
   position: absolute;
   border-radius: 16px;
-  background: white;
+  background: var(--surface);
   box-shadow: 0 8px 26px #18203318;
   padding: 13px 16px;
   font-size: 15px;
@@ -336,7 +336,7 @@ header .btn,
 .sound {
   left: -8%;
   top: 36%;
-  background: var(--navy);
+  background: #102849;
   color: white;
   gap: 9px;
   padding: 10px 15px;
@@ -355,14 +355,14 @@ header .btn,
   animation: pulse 1.4s alternate infinite;
 }
 .sound i:nth-child(3n) {
-  background: white;
+  background: var(--surface);
 }
 .score {
   right: -7%;
   top: 8%;
 }
 .score b {
-  background: radial-gradient(white 59%, transparent 61%), conic-gradient(#16835d 83%, #e1eee9 0);
+  background: radial-gradient(var(--surface) 59%, transparent 61%), conic-gradient(#16835d 83%, #e1eee9 0);
   border-radius: 50%;
   width: 54px;
   height: 54px;
@@ -382,7 +382,7 @@ header .btn,
 .plan small {
   display: block;
   width: 98px;
-  background: #e6ecf2;
+  background: light-dark(#e6ecf2, var(--raised));
   height: 6px;
   border-radius: 8px;
   margin-top: 7px;
@@ -403,7 +403,7 @@ header .btn,
 }
 .strip,
 footer {
-  background: white;
+  background: var(--surface);
   border-block: 1px solid #e8e4dc;
 }
 .strip > .wrap {
@@ -414,7 +414,7 @@ footer {
 .strip a {
   justify-content: center;
   font-size: 14px;
-  color: #59636e;
+  color: light-dark(#59636e, var(--muted));
   gap: 14px;
 }
 .strip a + a {
@@ -448,17 +448,17 @@ footer {
   filter: drop-shadow(1px 2px 0 currentColor);
 }
 .a0 {
-  color: #2563eb;
+  color: light-dark(#2563eb, #a2c1ff);
 }
 .a1 {
   color: #f97316;
   transform: rotate(3deg);
 }
 .a2 {
-  color: #10b981;
+  color: light-dark(#10b981, #98bcff);
 }
 .a3 {
-  color: #8b5cf6;
+  color: light-dark(#8b5cf6, #a2c1ff);
   transform: rotate(12deg);
 }
 .strip a:hover .art {
@@ -469,14 +469,14 @@ footer {
 }
 .sections label {
   letter-spacing: 2px;
-  color: #a64c21;
+  color: light-dark(#a64c21, #ffb690);
   font-size: 12px;
   margin-bottom: 16px;
 }
 .panel,
 article {
   display: block;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 26px;
   border-radius: var(--round);
@@ -554,7 +554,7 @@ footer {
     position: absolute;
     top: 100%;
     left: 0;
-    background: white;
+    background: var(--surface);
     padding: 24px 5%;
     width: 100%;
     box-shadow: 0 16px 22px #0001;
@@ -682,11 +682,11 @@ footer {
 .workspace {
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
-  background: #f5f7fb;
+  background: light-dark(#f5f7fb, var(--canvas));
   min-height: 100vh;
 }
 aside {
-  background: white;
+  background: var(--surface);
   padding: 20px;
   position: sticky;
   top: 0;
@@ -708,7 +708,7 @@ aside .logo {
 }
 .chosen,
 aside a:not(.logo):hover {
-  background: #e9f3ff;
+  background: light-dark(#e9f3ff, var(--raised));
   color: var(--navy);
 }
 .workspace main,
@@ -733,14 +733,14 @@ aside a:not(.logo):hover {
   display: none;
 }
 .exam {
-  background: white;
+  background: var(--surface);
   min-height: 100vh;
 }
 .split {
   margin: 24px 0;
 }
 .split section {
-  background: white;
+  background: var(--surface);
   padding: 24px;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -779,7 +779,7 @@ aside a:not(.logo):hover {
     display: flex;
     position: fixed;
     inset: auto 0 0;
-    background: white;
+    background: var(--surface);
     justify-content: space-around;
     z-index: 6;
     padding: 12px 0;
@@ -858,7 +858,7 @@ aside a:not(.logo):hover {
   padding-left: clamp(12px, 2vw, 30px);
 }
 .badge {
-  background: #fff9e7;
+  background: light-dark(#fff9e7, var(--raised));
   border-color: #f2dea8;
 }
 .photos > a:nth-child(-n + 4),
@@ -901,7 +901,7 @@ a.panel:hover {
   --accent: #7845d6;
 }
 .panel[class*="tone"] {
-  background: linear-gradient(128deg, var(--tone), color-mix(in srgb, var(--tone) 68%, white));
+  background: linear-gradient(128deg, var(--tone), color-mix(in srgb, var(--tone) 68%, var(--surface)));
   border-color: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .panel[class*="tone"]:hover {
@@ -934,7 +934,7 @@ input[type="checkbox"] {
 progress {
   display: block;
   height: 9px;
-  background: #eaf0f7;
+  background: light-dark(#eaf0f7, var(--raised));
   appearance: none;
   border: 0;
   border-radius: 10px;
@@ -942,7 +942,7 @@ progress {
   margin: 12px 0;
 }
 progress::-webkit-progress-bar {
-  background: #eaf0f7;
+  background: light-dark(#eaf0f7, var(--raised));
 }
 progress::-webkit-progress-value {
   background: linear-gradient(90deg, #2563eb, #38bdf8);
@@ -958,14 +958,14 @@ aside {
 }
 aside a:not(.logo),
 aside button {
-  color: #4e6078;
+  color: light-dark(#4e6078, var(--muted));
   font-weight: 520;
 }
 aside .chosen:not(.logo),
 .mobile .chosen {
   color: var(--blue);
   font-weight: 680;
-  background: #eaf1ff;
+  background: light-dark(#eaf1ff, var(--raised));
 }
 aside .chosen {
   box-shadow: inset 3px 0 var(--blue);
@@ -989,7 +989,7 @@ aside .chosen {
   font-weight: 600;
 }
 .workspace main > .row:first-child button {
-  background: white;
+  background: var(--surface);
   padding: 5px 12px;
   border-radius: 20px;
   border: 1px solid var(--line);
@@ -1032,7 +1032,7 @@ aside .chosen {
   overflow: hidden;
   align-content: center;
   padding: 30px 28% 30px 30px;
-  background: linear-gradient(115deg, var(--navy), #164693 65%, #2563eb);
+  background: linear-gradient(115deg, #102849, #164693 65%, #2563eb);
   color: white;
   border-radius: var(--round);
 }
@@ -1101,7 +1101,7 @@ aside .chosen {
   font-size: 14px;
 }
 .bento small {
-  color: #50627a;
+  color: light-dark(#50627a, var(--muted));
   font-size: 13px;
 }
 .skillDeck {
@@ -1171,7 +1171,7 @@ aside .chosen {
   grid-template-columns: repeat(2, 1fr);
   gap: 12px;
   font-size: 13px;
-  color: #52657d;
+  color: light-dark(#52657d, var(--muted));
 }
 .awards svg {
   width: 18px;
@@ -1186,11 +1186,11 @@ aside .chosen {
   margin: 22px 0 12px;
 }
 .guidance {
-  background: linear-gradient(140deg, #f2edff, #fff);
+  background: linear-gradient(140deg, light-dark(#f2edff,var(--raised)), var(--surface));
   align-content: center;
 }
 .guidance svg {
-  color: #8b5cf6;
+  color: light-dark(#8b5cf6, #a2c1ff);
 }
 .guidance p {
   margin-bottom: 0;
@@ -1413,7 +1413,7 @@ details[open] p,
   }
   .workspace,
   .workspace article {
-    background: white;
+    background: var(--surface);
     box-shadow: none;
     border: none;
     padding: 0;

@@ -3,8 +3,8 @@
 }
 .examPill,
 .examBar strong {
-  background: #ebf2ff;
-  color: #1d50bf;
+  background: light-dark(#ebf2ff, var(--raised));
+  color: light-dark(#1d50bf, #98bcff);
   padding: 7px 13px;
   border-radius: 12px;
   font-size: 14px;
@@ -20,7 +20,7 @@
   display: grid;
   gap: 6px;
   text-align: left;
-  background: #f5f8fd;
+  background: light-dark(#f5f8fd, var(--canvas));
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 17px;
@@ -34,7 +34,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #48617e;
+  color: light-dark(#48617e, var(--muted));
 }
 .examSelect {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -68,7 +68,7 @@
   padding: 0;
 }
 .examBar {
-  background: white;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
   padding: 12px 3%;
   position: sticky;
@@ -83,8 +83,8 @@
 }
 .examBar strong.urgent,
 .examError {
-  color: #a22b13;
-  background: #fff0ea;
+  color: light-dark(#a22b13, #ffb690);
+  background: light-dark(#fff0ea, var(--raised));
 }
 .examError {
   padding: 10px;
@@ -122,8 +122,8 @@
 .navigator button:hover,
 .markButton,
 .swap {
-  background: #e3edff;
-  color: #184ebe;
+  background: light-dark(#e3edff, var(--raised));
+  color: light-dark(#184ebe, #98bcff);
 }
 .sheet {
   display: grid;
@@ -133,7 +133,7 @@
 .navigator,
 .audioDeck {
   border: 1px solid #dae3ef;
-  background: white;
+  background: var(--surface);
   border-radius: 16px;
   padding: clamp(16px, 2vw, 32px);
 }
@@ -148,7 +148,7 @@
   font-size: 21px;
 }
 .sheet p {
-  color: #334963;
+  color: light-dark(#334963, var(--muted));
 }
 .sheet fieldset {
   min-width: 0;
@@ -172,7 +172,7 @@
 }
 .option:has(:checked) {
   border-color: var(--blue);
-  background: #edf5ff;
+  background: light-dark(#edf5ff, var(--raised));
 }
 .divider {
   cursor: col-resize;
@@ -185,11 +185,11 @@
   width: 5px;
   height: 64px;
   border-radius: 10px;
-  background: #b3c4da;
+  background: light-dark(#b3c4da, var(--raised));
 }
 .markButton[aria-pressed="true"] {
-  background: #fff1ce;
-  color: #884204;
+  background: light-dark(#fff1ce, var(--raised));
+  color: light-dark(#884204, #ffb690);
 }
 .summaryQ {
   display: block;
@@ -206,7 +206,7 @@
 }
 .jump button {
   border: 1px solid #ccd7e6;
-  background: white;
+  background: var(--surface);
   border-radius: 8px;
   font:
     600 13px "Inter Variable",
@@ -219,15 +219,15 @@
   padding: 0;
 }
 .jump .seen {
-  background: #e9edf3;
+  background: light-dark(#e9edf3, var(--raised));
 }
 .jump .filled {
-  background: #d5f8ed;
-  color: #05624d;
+  background: light-dark(#d5f8ed, var(--raised));
+  color: light-dark(#05624d, #98bcff);
   border-color: #85d5bd;
 }
 .jump button[aria-current="step"] {
-  background: var(--blue);
+  background: #215fed;
   color: white;
 }
 .jump .flagged {
@@ -238,7 +238,7 @@
   top: -5px;
   right: -4px;
   fill: #ffbd34;
-  color: #925000;
+  color: light-dark(#925000, #ffb690);
 }
 .navigator {
   margin-top: 12px;
@@ -284,7 +284,7 @@
 .sheet td,
 .farmMap {
   padding: 10px;
-  background: #eef5ff;
+  background: light-dark(#eef5ff, var(--raised));
   border: 2px solid white;
   text-align: center;
 }

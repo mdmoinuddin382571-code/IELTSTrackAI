@@ -6,7 +6,9 @@ import {
   useLocation,
   useNavigate,
 } from "react-router";
-import { Fragment, useState, useEffect, useRef, lazy, Suspense } from "react";
+import Theme from "../Theme";
+import { ChevronDown, PanelLeft, UserRound } from "lucide-react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Public, info, Logo, lessons, skills, slugs, icons } from "../Public";
 import { api, ctx, account, session, remember, day } from "../store";
 const Student = lazy(() => import("../Student"));
@@ -201,6 +203,8 @@ function Workspace({ path }: { path: string }) {
   const [data, D] = useState<any>(),
     [error, E] = useState(""),
     [more, M] = useState(false),
+    [compact, collapse] = useState(() => localStorage.rail === "compact"),
+    [closed, fold] = useState<number[]>([]),
     ref = useRef<any>({}),
     queue = useRef(Promise.resolve<any>(null));
   const page = path.split("/")[0];
@@ -290,13 +294,15 @@ function Workspace({ path }: { path: string }) {
   const links = menu.map(([u, t, b, I]) => (
     <Link
       key={u}
+      title={bn ? b : t}
+      aria-label={bn ? b : t}
       to={"/" + u}
       aria-current={active === u ? "page" : undefined}
       className={active === u ? "chosen" : ""}
       onClick={() => M(false)}
     >
       <I size={18} />
-      {bn ? b : t}
+      <span>{bn ? b : t}</span>
     </Link>
   ));
   const logout = async () => {
@@ -335,34 +341,41 @@ function Workspace({ path }: { path: string }) {
       {page === "onboarding" ? (
         <Setup s={s} save={save} />
       ) : (
-        <div className={exam ? "exam" : "workspace"}>
+        <div className={exam ? "exam" : compact ? "workspace narrowRail" : "workspace"}>
           {!exam && (
             <>
               <aside className={more ? "expanded" : ""}>
                 <Logo />
-                {links.map((link, i) => (
-                  <Fragment key={menu[i][0]}>
-                    {[0, 5, 9, 13].includes(i) && (
-                      <span className="navLabel">
-                        {
-                          (
-                            {
-                              0: "Study",
-                              5: "Skills",
-                              9: "Learning tools",
-                              13: "Personal",
-                            } as Record<number, string>
-                          )[i]
+                {[0, 5, 9, 13].map((start, j) => {
+                  const hidden = closed.includes(start);
+                  return (
+                    <div className="railGroup" key={start}>
+                      <button
+                        className="navLabel"
+                        aria-expanded={!hidden}
+                        onClick={() =>
+                          fold(hidden ? closed.filter((x) => x !== start) : [...closed, start])
                         }
-                      </span>
-                    )}
-                    {link}
-                  </Fragment>
-                ))}
+                      >
+                        {
+                          (bn
+                            ? ["পড়াশোনা", "দক্ষতা", "শিক্ষা", "ব্যক্তিগত"]
+                            : ["Study", "Skills", "Learning tools", "Personal"]
+                          )[j]
+                        }
+                        <ChevronDown size={14} />
+                      </button>
+                      <div className={hidden ? "folded" : ""}>
+                        {links.slice(start, [5, 9, 13, menu.length][j])}
+                      </div>
+                    </div>
+                  );
+                })}
                 {["admin", "super_admin"].includes(data.role) && <Link to="/admin">Admin</Link>}
                 {data.role === "super_admin" && <Link to="/super-admin">Super Admin</Link>}
-                <button onClick={logout}>
-                  <LogOut size={18} /> Log out
+                <button title="Log out" aria-label="Log out" onClick={logout}>
+                  <LogOut size={18} />
+                  <span>Log out</span>
                 </button>
               </aside>
               <div className="mobile">
@@ -376,21 +389,35 @@ function Workspace({ path }: { path: string }) {
           )}
           <main lang={bn && !exam ? "bn" : "en"}>
             {!exam && (
-              <div className="row mb-8">
+              <div className="studyBar">
+                <button
+                  className="railToggle"
+                  aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
+                  onClick={() => {
+                    localStorage.rail = compact ? "full" : "compact";
+                    collapse(!compact);
+                  }}
+                >
+                  <PanelLeft size={19} />
+                </button>
                 <div className="compactBrand">
                   <Logo />
                 </div>
                 <b className="pageTitle">
                   {menu.find((x) => x[0] === active)?.[bn ? 2 : 1] || "IELTS Track AI"}
                 </b>
-                <div className="row">
+                <div className="row tools">
+                  <Theme />
                   <button onClick={() => save({ language: bn ? "English" : "বাংলা" })}>
                     {bn ? "English" : "বাংলা"}
                   </button>
                   <Link aria-label="Notifications" to="/notifications">
                     <Bell size={20} />
                   </Link>
-                  <Link to="/profile">{s.name || data.name}</Link>
+                  <Link className="userLink" aria-label="Profile" to="/profile">
+                    <UserRound size={18} />
+                    <span>{s.name || data.name}</span>
+                  </Link>
                 </div>
               </div>
             )}

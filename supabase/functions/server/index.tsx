@@ -256,6 +256,15 @@ app.post("/make-server-15330f1a/work", async (c) => {
     value.length <= 16000
   ) {
     if (m && now < m.end) return c.json({ error: "Finish your mock before using AI." }, 403);
+    const active = await db
+      .from("ielts_exams")
+      .select("id")
+      .eq("owner_id", user.id)
+      .eq("finished", false)
+      .maybeSingle();
+    if (active.error) return c.json({ error: "Unable to verify exam status." }, 503);
+    if (active.data)
+      return c.json({ error: "Finish your active examination before using AI." }, 403);
     const api = Deno.env.get("OPENROUTER_API_KEY");
     if (!api) return c.json({ error: "OpenRouter configuration required." }, 503);
     await limit("ai:" + user.id, 40, 3600);

@@ -80,7 +80,7 @@ try {
     if (path === "features") assert.equal(await page.locator(".panel img").count(), 4);
     if (["login", "register", "forgot-password"].includes(path))
       assert.equal(await page.locator(".photos img").count(), 4);
-    if (path === "dashboard") await page.locator(".welcome > svg").waitFor();
+    if (path === "dashboard") await page.locator(".welcome .campus").waitFor();
     for (const img of await page.locator("img").all()) {
       const visible = await img.isVisible();
       if (visible) await img.scrollIntoViewIfNeeded();
